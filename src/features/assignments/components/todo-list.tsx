@@ -5,9 +5,10 @@ import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 import { toUserMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { FilterSelect } from "@/components/data-table/filter-select";
+import { LoadMore } from "@/components/data-table/load-more";
 import { SearchInput } from "@/components/data-table/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -30,6 +31,7 @@ import { TodoCard } from "./todo-card";
 export function TodoList({ date }: { date: string | undefined }) {
   const [params, setParams] = useQueryStates(todoListParsers);
   const todos = useMyTodos(toTodoListQuery(params));
+  const { items, total } = todos.data ?? { items: [], total: 0 };
   const types = useTaskTypes().data?.items;
   const typeOf = (type: string) => types?.find((t) => t.type === type);
   // Wide screens: a table with the answer controls in the row; phones: one card per Todo.
@@ -90,7 +92,7 @@ export function TodoList({ date }: { date: string | undefined }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput
           value={params.search}
-          onSearch={(search) => void setParams({ search, page: 1 })}
+          onSearch={(search) => void setParams({ search })}
           label="Search tasks"
           placeholder="Search tasks"
         />
@@ -98,28 +100,27 @@ export function TodoList({ date }: { date: string | undefined }) {
           label="Frequency"
           value={params.frequency}
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-          onChange={(frequency) =>
-            void setParams({ frequency: frequency as Frequency | null, page: 1 })
-          }
+          onChange={(frequency) => void setParams({ frequency: frequency as Frequency | null })}
         />
       </div>
 
-      {todos.isPending ? (
+      {/* All loaded Todos answered, more on the server: loading until the refresh brings them. */}
+      {todos.isPending || (items.length === 0 && total > 0 && !todos.isError) ? (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading Todos">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))}
         </div>
-      ) : todos.isError ? (
+      ) : todos.isError && items.length === 0 ? (
         <ErrorState message={toUserMessage(todos.error)} onRetry={() => void todos.refetch()} />
-      ) : todos.data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         filtered ? (
           <EmptyState
             title="No pending Todos match your search."
             action={
               <Button
                 variant="outline"
-                onClick={() => void setParams({ search: "", frequency: null, page: 1 })}
+                onClick={() => void setParams({ search: "", frequency: null })}
               >
                 Clear filters
               </Button>
@@ -132,21 +133,13 @@ export function TodoList({ date }: { date: string | undefined }) {
         <>
           <DataTable
             caption={day ? `Pending Todos for ${day}` : "Pending Todos"}
-            rows={todos.data.items}
+            rows={items}
             columns={columns}
             getRowId={(t) => t.id}
             renderCard={(t) => <TodoCard todo={t} type={typeOf(t.task.type)} />}
-            refreshing={todos.isFetching}
+            refreshing={isRefreshing(todos)}
           />
-          {todos.data.total_pages > 1 ? (
-            <DataTablePagination
-              page={todos.data.page}
-              pageSize={todos.data.page_size}
-              total={todos.data.total}
-              totalPages={todos.data.total_pages}
-              onPageChange={(page) => void setParams({ page })}
-            />
-          ) : null}
+          <LoadMore shown={items.length} total={total} {...loadMoreProps(todos)} />
         </>
       )}
       {/* After the list, so it rests below the last Todo and stays in view while scrolling. */}

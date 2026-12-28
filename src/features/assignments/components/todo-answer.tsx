@@ -8,6 +8,7 @@ import type { TaskTypeInfo } from "@/features/activities";
 import { OTHER_CHOICE } from "../constants";
 import { useAnswerDrafts } from "../store";
 import type { Todo } from "../types";
+import { DurationInput } from "./duration-input";
 
 /**
  * The answer controls of one Todo, chosen by its task type (contract §3). Choosing only marks the
@@ -37,12 +38,26 @@ export function TodoAnswer({ todo, type }: { todo: Todo; type: TaskTypeInfo | un
   const typeText = (value: string) =>
     setDraft(todo.id, { taskType: todo.task.type, choice, text: value });
 
-  const showInput = type.accepts_time || choice === OTHER_CHOICE;
+  const showInput = type.accepts_time || type.accepts_count || choice === OTHER_CHOICE;
   const errorText = error ? (
     <p id={errorId} role="alert" className="text-sm text-destructive">
       {error}
     </p>
   ) : null;
+
+  if (type.accepts_duration) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <DurationInput
+          name={name}
+          value={text}
+          onChange={typeText}
+          errorId={error ? errorId : undefined}
+        />
+        {errorText}
+      </div>
+    );
+  }
 
   const input = showInput ? (
     <div className="flex flex-col gap-1.5">
@@ -52,7 +67,13 @@ export function TodoAnswer({ todo, type }: { todo: Todo; type: TaskTypeInfo | un
         inputMode={type.accepts_time ? undefined : "numeric"}
         value={text}
         onChange={(e) => typeText(e.target.value)}
-        aria-label={type.accepts_time ? `Time for ${name}` : `Other number for ${name}`}
+        aria-label={
+          type.accepts_time
+            ? `Time for ${name}`
+            : type.accepts_count
+              ? `Count for ${name}`
+              : `Other number for ${name}`
+        }
         aria-invalid={Boolean(error)}
         aria-describedby={[type.accepts_time ? null : helpId, error ? errorId : null]
           .filter(Boolean)
@@ -61,14 +82,14 @@ export function TodoAnswer({ todo, type }: { todo: Todo; type: TaskTypeInfo | un
       />
       {type.accepts_time ? null : (
         <p id={helpId} className="type-caption">
-          Whole number, 5 or more
+          {type.accepts_count ? "Whole number, 0 if not done" : "Whole number, 5 or more"}
         </p>
       )}
       {errorText}
     </div>
   ) : null;
 
-  if (type.accepts_time) return input;
+  if (type.accepts_time || type.accepts_count) return input;
 
   return (
     <div className="flex flex-col gap-2">

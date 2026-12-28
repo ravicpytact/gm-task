@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { toUserMessage } from "@/lib/api";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { FilterSelect } from "@/components/data-table/filter-select";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -53,8 +54,8 @@ export function DetailHistoryTab({
         <DateRangeInputs
           from={params.from ?? week.from}
           to={params.to ?? week.to}
-          onFromChange={(from) => setParams({ from, page: 1 })}
-          onToChange={(to) => setParams({ to, page: 1 })}
+          onFromChange={(from) => setParams({ from })}
+          onToChange={(to) => setParams({ to })}
         />
         <div className="w-full sm:w-56">
           {forUser ? (
@@ -63,7 +64,7 @@ export function DetailHistoryTab({
               placeholder="Task: All"
               clearable
               value={params.task}
-              onChange={(task) => setParams({ task, page: 1 })}
+              onChange={(task) => setParams({ task })}
               knownLabels={Object.fromEntries(rows.map((i) => [i.task.id, i.task.name]))}
             />
           ) : (
@@ -73,7 +74,7 @@ export function DetailHistoryTab({
               hideInvited
               clearable
               value={params.user}
-              onChange={(user) => setParams({ user, page: 1 })}
+              onChange={(user) => setParams({ user })}
               knownLabels={Object.fromEntries(
                 rows.flatMap((i) => (i.user ? [[i.user.id, personName(i.user)]] : [])),
               )}
@@ -84,13 +85,13 @@ export function DetailHistoryTab({
           label="Frequency"
           value={params.frequency}
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-          onChange={(frequency) => setParams({ frequency: frequency as Frequency | null, page: 1 })}
+          onChange={(frequency) => setParams({ frequency: frequency as Frequency | null })}
         />
       </div>
 
       {history.isPending ? (
         <TableSkeleton rows={4} />
-      ) : history.isError ? (
+      ) : history.isError && !history.data ? (
         <ErrorState message={toUserMessage(history.error)} onRetry={() => void history.refetch()} />
       ) : history.data.items.length === 0 ? (
         <EmptyState
@@ -106,7 +107,6 @@ export function DetailHistoryTab({
                     frequency: null,
                     user: null,
                     task: null,
-                    page: 1,
                   })
                 }
               >
@@ -122,14 +122,12 @@ export function DetailHistoryTab({
             caption="Answers"
             showUser={!forUser}
             showTask={forUser}
-            refreshing={history.isFetching}
+            refreshing={isRefreshing(history)}
           />
-          <DataTablePagination
-            page={history.data.page}
-            pageSize={history.data.page_size}
+          <LoadMore
+            shown={history.data.items.length}
             total={history.data.total}
-            totalPages={history.data.total_pages}
-            onPageChange={(page) => setParams({ page })}
+            {...loadMoreProps(history)}
           />
         </>
       )}

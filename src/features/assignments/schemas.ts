@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PAIRS_PER_ASSIGN, MAX_TASKS_PER_ASSIGN, MAX_USERS_PER_ASSIGN } from "./constants";
 import type { Frequency, Weekday } from "./types";
 
 // Mirrors the backend's validation (docs/04-design/assignments/api_spec.md); the backend decides.
@@ -38,10 +39,24 @@ function scheduleRules(today: string) {
   };
 }
 
+/**
+ * Why these tasks can't go to these users in one request, or `null`. `users` is `null` when their
+ * number isn't known here (all active users): then the backend checks it.
+ */
+export function assignLimitMessage(tasks: number, users: number | null): string | null {
+  if (tasks > MAX_TASKS_PER_ASSIGN) {
+    return `Choose up to ${MAX_TASKS_PER_ASSIGN} tasks at a time. You chose ${tasks}.`;
+  }
+  if (users !== null && tasks * users > MAX_PAIRS_PER_ASSIGN) {
+    return `${tasks} tasks for ${users} users is too many at once. Choose fewer tasks or users.`;
+  }
+  return null;
+}
+
 export const assignSchema = (today: string) =>
   z
     .object({
-      task_id: z.string().min(1, "Choose a task"),
+      task_ids: z.array(z.string()),
       all_users: z.boolean(),
       user_ids: z.array(z.string()),
       // Optional here and required by the rules below: Zod skips the rules while a field has the
@@ -53,8 +68,23 @@ export const assignSchema = (today: string) =>
     })
     .superRefine((v, ctx) => {
       scheduleRules(today)(v, ctx);
+      const limit = assignLimitMessage(v.task_ids.length, v.all_users ? null : v.user_ids.length);
+      if (v.task_ids.length === 0 || limit) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["task_ids"],
+          message: limit ?? "Choose at least one task",
+        });
+      }
       if (!v.all_users && v.user_ids.length === 0) {
         ctx.addIssue({ code: "custom", path: ["user_ids"], message: "Choose at least one user" });
+      }
+      if (!v.all_users && v.user_ids.length > MAX_USERS_PER_ASSIGN) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["user_ids"],
+          message: `Choose up to ${MAX_USERS_PER_ASSIGN} users at a time, or All active users.`,
+        });
       }
       if (v.end_date && v.start_date && v.end_date < v.start_date) {
         ctx.addIssue({ code: "custom", path: ["end_date"], message: "On or after the start date" });
@@ -107,3 +137,19 @@ export const otherAnswerSchema = z
   .trim()
   .regex(/^\d{1,9}$/, "Enter a whole number of 5 or more.")
   .refine((v) => Number(v) >= 5, "Enter a whole number of 5 or more.");
+
+/** A Count answer: a whole number, 0 when not done. */
+export const countAnswerSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,9}$/, "Enter a whole number of 0 or more.")
+  .transform((v) => String(Number(v)));
+
+/** A Duration draft, "hours:minutes" as picked; the answer is the total minutes ("1:20" → "80"). */
+export const durationAnswerSchema = z
+  .string()
+  .regex(/^\d+:\d+$/, "Choose hours and minutes.")
+  .transform((v) => {
+    const [hours = 0, minutes = 0] = v.split(":").map(Number);
+    return String(hours * 60 + minutes);
+  });

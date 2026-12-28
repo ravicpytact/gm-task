@@ -1,4 +1,4 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 import type { RoleCode, UserSortField, UserStatus } from "./types";
 
 /** Permission codes this feature checks (docs/04-design/acm). The backend enforces them. */
@@ -31,7 +31,6 @@ const ROLE_CODES: RoleCode[] = ["ADMIN", "USER"];
  * for URL parameters, not configuration.
  */
 export const userListParsers = {
-  page: parseAsInteger.withDefault(1),
   search: parseAsString.withDefault(""),
   status: parseAsStringLiteral(USER_STATUSES),
   role: parseAsStringLiteral(ROLE_CODES),

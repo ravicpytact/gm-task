@@ -38,9 +38,9 @@ export async function prefetchAssignmentList(
   const query = toAssignmentListQuery(loadAssignmentListParams(searchParams));
   const api = await getServerApi();
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery({
-    ...assignmentQueries.list(query),
-    queryFn: () => listAssignments(api, query),
+  await queryClient.prefetchInfiniteQuery({
+    ...assignmentQueries.pages(query),
+    queryFn: ({ pageParam }) => listAssignments(api, { ...query, page: pageParam }),
   });
   return queryClient;
 }
@@ -58,9 +58,9 @@ export async function prefetchTodos(searchParams: SearchParams) {
   const api = await getServerApi();
   const queryClient = getQueryClient();
   await Promise.all([
-    queryClient.prefetchQuery({
+    queryClient.prefetchInfiniteQuery({
       ...todoQueries.list(query),
-      queryFn: () => listMyTodos(api, query),
+      queryFn: ({ pageParam }) => listMyTodos(api, { ...query, page: pageParam }),
     }),
     queryClient.prefetchQuery({
       ...todoQueries.summary(params.date),
@@ -81,17 +81,17 @@ export async function prefetchHistory(searchParams: SearchParams, allUsers: bool
   const queryClient = getQueryClient();
   if (allUsers) {
     const query = toAllHistoryQuery(params, todayIso());
-    await queryClient.prefetchQuery({
+    await queryClient.prefetchInfiniteQuery({
       ...todoQueries.allHistory(query),
-      queryFn: () => listAllHistory(api, query),
+      queryFn: ({ pageParam }) => listAllHistory(api, { ...query, page: pageParam }),
     });
     return queryClient;
   }
   const query = toHistoryQuery(params, todayIso());
   await Promise.all([
-    queryClient.prefetchQuery({
+    queryClient.prefetchInfiniteQuery({
       ...todoQueries.history(query),
-      queryFn: () => listMyHistory(api, query),
+      queryFn: ({ pageParam }) => listMyHistory(api, { ...query, page: pageParam }),
     }),
     queryClient.prefetchQuery({ ...todoQueries.myTasks(), queryFn: () => listMyTasks(api) }),
   ]);
@@ -105,9 +105,9 @@ export async function prefetchMyTasks(searchParams: SearchParams) {
   const query = toMyAssignmentListQuery(loadMyTasksParams(searchParams));
   const api = await getServerApi();
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery({
+  await queryClient.prefetchInfiniteQuery({
     ...assignmentQueries.mine(query),
-    queryFn: () => listMyAssignments(api, query),
+    queryFn: ({ pageParam }) => listMyAssignments(api, { ...query, page: pageParam }),
   });
   return queryClient;
 }

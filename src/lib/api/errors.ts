@@ -86,14 +86,22 @@ export function isNotFound(error: unknown, idParameter: string): boolean {
   );
 }
 
-/** Puts backend field details under their form fields. Returns true if any were applied. */
+/**
+ * Puts backend field details under their form fields. Returns true if any were applied.
+ * `toFormField` is for a form whose names differ from the request's: it names the form field, or
+ * `null` when there is none. Then the result is false, so the form shows the message itself.
+ */
 export function applyFieldErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
+  toFormField: (field: string) => Path<T> | null = (field) => field as Path<T>,
 ): boolean {
   if (!(error instanceof ApiError) || error.details.length === 0) return false;
+  let allPlaced = true;
   for (const { field, issue } of error.details) {
-    setError(field as Path<T>, { type: "server", message: issue });
+    const name = toFormField(field);
+    if (name === null) allPlaced = false;
+    else setError(name, { type: "server", message: issue });
   }
-  return true;
+  return allPlaced;
 }

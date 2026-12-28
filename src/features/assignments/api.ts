@@ -4,6 +4,8 @@ import type {
   AssignmentCreate,
   AssignmentListQuery,
   AssignmentUpdate,
+  AvailableTasksQuery,
+  AvailableUsersQuery,
   CopyRequest,
   DueDatesQuery,
   MyAssignmentListQuery,
@@ -22,8 +24,16 @@ export const getAssignment = (api: ApiClient, assignmentId: string) =>
     }),
   );
 
-/** Assign a task to one, several or all active users; users who have it are skipped (ASG-R3). */
-export const assignTask = (api: ApiClient, body: AssignmentCreate) =>
+/** Active users missing at least one of the tasks; without tasks, every active user. */
+export const listAvailableUsers = (api: ApiClient, query: AvailableUsersQuery) =>
+  unwrap(api.GET("/v1/assignments/available-users", { params: { query } }));
+
+/** Active tasks at least one of the users is missing; without users, every active task. */
+export const listAvailableTasks = (api: ApiClient, query: AvailableTasksQuery) =>
+  unwrap(api.GET("/v1/assignments/available-tasks", { params: { query } }));
+
+/** Assign tasks to one, several or all active users; who has a task already is skipped (ASG-R3). */
+export const assignTasks = (api: ApiClient, body: AssignmentCreate) =>
   unwrap(api.POST("/v1/assignments", { body }));
 
 /** One change per request: frequency, end date, or de-assign. Sends the version it read. */

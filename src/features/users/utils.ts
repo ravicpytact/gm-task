@@ -1,6 +1,6 @@
 import type { inferParserType } from "nuqs/server";
 import { USERS_PAGE_SIZE, userListParsers } from "./constants";
-import type { User, UserListQuery } from "./types";
+import type { User, UserListFilter } from "./types";
 
 export type UserListParams = inferParserType<typeof userListParsers>;
 
@@ -9,9 +9,8 @@ export type UserListParams = inferParserType<typeof userListParsers>;
  * A plain object literal, so a parameter the contract renames or drops fails the type check
  * (conditional spreads would hide it). Empty filters are `undefined` and left out of the request.
  */
-export function toUserListQuery(params: UserListParams): UserListQuery {
+export function toUserListQuery(params: UserListParams): UserListFilter {
   return {
-    page: params.page,
     page_size: USERS_PAGE_SIZE,
     sort_by: params.sort,
     sort_order: params.order,

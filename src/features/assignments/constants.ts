@@ -1,4 +1,4 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 import { parseAsIsoDay } from "@/lib/format";
 import type { AssignmentSortField, AssignmentStatusFilter, Frequency, Weekday } from "./types";
 
@@ -62,7 +62,6 @@ const SORT_FIELDS: AssignmentSortField[] = ["user_name", "task_name", "start_dat
  * no stable code, and the link is meant for this environment's data anyway.
  */
 export const assignmentListParsers = {
-  page: parseAsInteger.withDefault(1),
   user: parseAsString,
   task: parseAsString,
   frequency: parseAsStringLiteral(FREQUENCIES),
@@ -71,8 +70,19 @@ export const assignmentListParsers = {
   order: parseAsStringLiteral(["asc", "desc"] as const).withDefault("asc"),
 };
 
+/** Assign Task (contract §7): the backend's limits for one request. */
+export const MAX_TASKS_PER_ASSIGN = 20;
+export const MAX_USERS_PER_ASSIGN = 500;
+export const MAX_PAIRS_PER_ASSIGN = 1000;
+/** How many chosen users the backend can narrow the tasks by; with more, every task is offered. */
+export const MAX_USERS_TO_NARROW_TASKS = 100;
+/** How many tasks or users the Assign Task pickers load per search (the backend allows 100). */
+export const AVAILABLE_PAGE_SIZE = 50;
+
 /** The contract's words (docs/04-design/assignments/ui_data_contract.md). */
 export const ASSIGNMENT_MESSAGES = {
+  ASSIGN_CLASH:
+    "Someone else assigned one of these tasks at the same moment, so nothing was saved. Try again.",
   PRECONDITION_FAILED: "This assignment was changed by someone else. Refresh and try again.",
 };
 
@@ -84,13 +94,13 @@ export const TODOS_PAGE_SIZE = 20;
 
 /**
  * The Todos screen's Todo list (contract §1–2). No date means today as the server counts it, so the
- * default never depends on the browser's clock.
+ * default never depends on the browser's clock. No page: the list grows as one scrolls, so a link
+ * opens at its start (documented variation of FE-DATA-004, contract §2).
  */
 export const todoListParsers = {
   date: parseAsIsoDay,
   frequency: parseAsStringLiteral(FREQUENCIES),
   search: parseAsString.withDefault(""),
-  page: parseAsInteger.withDefault(1),
 };
 
 export const HISTORY_PAGE_SIZE = 20;
@@ -103,7 +113,6 @@ export const historyParsers = {
   user: parseAsString,
   task: parseAsString,
   frequency: parseAsStringLiteral(FREQUENCIES),
-  page: parseAsInteger.withDefault(1),
 };
 
 export const TODO_MESSAGES = {
@@ -113,6 +122,10 @@ export const TODO_MESSAGES = {
 
 /** The "Other" choice of a Number Todo, while its value is being typed (never sent as such). */
 export const OTHER_CHOICE = "__other__";
+
+/** What the Duration dropdowns offer: 0–23 hours, and minutes in the backend's steps of 5. */
+export const DURATION_HOURS = Array.from({ length: 24 }, (_, i) => String(i));
+export const DURATION_MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5));
 
 // --- Detail pages and My tasks (contract §11–12; users §5, activities §6) ---------------------
 
@@ -132,7 +145,6 @@ export const detailParsers = {
   to: parseAsIsoDay,
   user: parseAsString,
   task: parseAsString,
-  page: parseAsInteger.withDefault(1),
 };
 
 export const MY_TASKS_PAGE_SIZE = 20;
@@ -140,12 +152,10 @@ export const MY_TASKS_PAGE_SIZE = 20;
 /** My tasks: Active by default (the API's default is All). */
 export const myTasksParsers = {
   status: parseAsStringLiteral(STATUS_FILTERS).withDefault("ACTIVE"),
-  page: parseAsInteger.withDefault(1),
 };
 
 /** My Task Detail: the range and page of its history. */
 export const myTaskHistoryParsers = {
   from: parseAsIsoDay,
   to: parseAsIsoDay,
-  page: parseAsInteger.withDefault(1),
 };

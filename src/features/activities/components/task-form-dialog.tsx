@@ -164,7 +164,7 @@ function CreateForm({ types, onDone }: { types: TaskTypeInfo[]; onDone: () => vo
                 onValueChange={field.onChange}
                 aria-labelledby={legendId}
                 aria-invalid={fieldState.invalid}
-                className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
               >
                 {types.map((t) => (
                   <FieldLabel key={t.type} htmlFor={`${legendId}-${t.type}`}>

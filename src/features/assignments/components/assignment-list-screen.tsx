@@ -6,9 +6,10 @@ import { useMemo, useState } from "react";
 import { toUserMessage } from "@/lib/api";
 import { Can } from "@/lib/auth/client";
 import { formatDate } from "@/lib/format";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { FilterSelect } from "@/components/data-table/filter-select";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -22,7 +23,7 @@ import {
   STATUS_FILTERS,
   assignmentListParsers,
 } from "../constants";
-import { useAssignmentList } from "../queries";
+import { useAssignmentPages } from "../queries";
 import type { Assignment, AssignmentStatusFilter, Frequency } from "../types";
 import { frequencyText, personName, toAssignmentListQuery } from "../utils";
 import { AssignTaskDialog } from "./assign-task-dialog";
@@ -39,14 +40,14 @@ type OpenDialog = { kind: "assign" } | { kind: "copy" } | null;
 /** Screen 19 — Assignment List (Admin). Menu: "Task Assignments". */
 export function AssignmentListScreen() {
   const [params, setParams] = useQueryStates(assignmentListParsers);
-  const list = useAssignmentList(toAssignmentListQuery(params));
+  const list = useAssignmentPages(toAssignmentListQuery(params));
   const [dialog, setDialog] = useState<OpenDialog>(null);
 
   const filtered = Boolean(
     params.user || params.task || params.frequency || params.status !== "ACTIVE",
   );
   const clearFilters = () =>
-    void setParams({ user: null, task: null, frequency: null, status: null, page: 1 });
+    void setParams({ user: null, task: null, frequency: null, status: null });
 
   // The rows name the filtered person and task, so the pickers can show them after a reload.
   const rows = list.data?.items;
@@ -150,7 +151,7 @@ export function AssignmentListScreen() {
             aria-label="User"
             placeholder="User: All"
             value={params.user}
-            onChange={(user) => void setParams({ user, page: 1 })}
+            onChange={(user) => void setParams({ user })}
             clearable
             knownLabels={userLabels}
           />
@@ -160,7 +161,7 @@ export function AssignmentListScreen() {
             aria-label="Task"
             placeholder="Task: All"
             value={params.task}
-            onChange={(task) => void setParams({ task, page: 1 })}
+            onChange={(task) => void setParams({ task })}
             clearable
             knownLabels={taskLabels}
           />
@@ -169,24 +170,20 @@ export function AssignmentListScreen() {
           label="Frequency"
           value={params.frequency}
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-          onChange={(frequency) =>
-            void setParams({ frequency: frequency as Frequency | null, page: 1 })
-          }
+          onChange={(frequency) => void setParams({ frequency: frequency as Frequency | null })}
         />
         <FilterSelect
           label="Status"
           value={params.status}
           includeAll={false}
           options={STATUS_FILTERS.map((s) => ({ value: s, label: STATUS_FILTER_LABELS[s] }))}
-          onChange={(status) =>
-            void setParams({ status: status as AssignmentStatusFilter | null, page: 1 })
-          }
+          onChange={(status) => void setParams({ status: status as AssignmentStatusFilter | null })}
         />
       </div>
 
       {list.isPending ? (
         <TableSkeleton rows={8} />
-      ) : list.isError ? (
+      ) : list.isError && !list.data ? (
         <ErrorState message={toUserMessage(list.error)} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         filtered ? (
@@ -218,20 +215,18 @@ export function AssignmentListScreen() {
             columns={columns}
             getRowId={(a) => a.id}
             renderCard={(a) => <AssignmentCard assignment={a} onAction={onAction} />}
-            refreshing={list.isFetching}
+            refreshing={isRefreshing(list)}
             sort={{
               by: params.sort,
               order: params.order,
               onSortChange: (sort, order) =>
-                void setParams({ sort: sort as typeof params.sort, order, page: 1 }),
+                void setParams({ sort: sort as typeof params.sort, order }),
             }}
           />
-          <DataTablePagination
-            page={list.data.page}
-            pageSize={list.data.page_size}
+          <LoadMore
+            shown={list.data.items.length}
             total={list.data.total}
-            totalPages={list.data.total_pages}
-            onPageChange={(page) => void setParams({ page })}
+            {...loadMoreProps(list)}
           />
         </>
       )}

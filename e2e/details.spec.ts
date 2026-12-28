@@ -175,7 +175,7 @@ test.describe("detail pages, as Admin", () => {
     // Assign opens Assign Task with this task already chosen (cancelled).
     await page.getByRole("button", { name: "Assign", exact: true }).click();
     const assign = page.getByRole("dialog", { name: "Assign task" });
-    await expect(assign.getByRole("combobox", { name: "Task" })).toContainText(name);
+    await expect(assign.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
     await assign.getByRole("button", { name: "Cancel" }).click();
     await expect(assign).toBeHidden();
 

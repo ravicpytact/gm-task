@@ -15,9 +15,19 @@ export const createTaskSchema = z.object({
   name,
   description,
   // Checked against the contract: a type the backend adds or drops fails the type check here.
-  type: z.enum(["TIME", "YES_NO", "FOOD", "NUMBER"] as const satisfies readonly TaskType[], {
-    error: "Choose how users will answer",
-  }),
+  type: z.enum(
+    [
+      "TIME",
+      "YES_NO",
+      "FOOD",
+      "NUMBER",
+      "DURATION",
+      "COUNT",
+    ] as const satisfies readonly TaskType[],
+    {
+      error: "Choose how users will answer",
+    },
+  ),
 });
 export type CreateTaskValues = z.infer<typeof createTaskSchema>;
 

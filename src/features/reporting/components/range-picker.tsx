@@ -36,7 +36,7 @@ export function RangePicker({
   const toId = useId();
   const custom = params.range === "CUSTOM";
   // Back to the current day/week/month: clear the chosen one.
-  const toCurrent = () => onChange({ day: null, week: null, month: null, page: 1 });
+  const toCurrent = () => onChange({ day: null, week: null, month: null });
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,7 +45,7 @@ export function RangePicker({
         variant="outline"
         spacing={0}
         value={params.range}
-        onValueChange={(value) => value && onChange({ range: value as RangeType, page: 1 })}
+        onValueChange={(value) => value && onChange({ range: value as RangeType })}
         aria-label="Range"
         className="w-full sm:w-fit"
       >
@@ -69,7 +69,7 @@ export function RangePicker({
               type="date"
               value={params.from ?? ""}
               max={params.to ?? undefined}
-              onChange={(e) => onChange({ from: e.target.value || null, page: 1 })}
+              onChange={(e) => onChange({ from: e.target.value || null })}
               className="w-40"
             />
           </div>
@@ -80,7 +80,7 @@ export function RangePicker({
               type="date"
               value={params.to ?? ""}
               min={params.from ?? undefined}
-              onChange={(e) => onChange({ to: e.target.value || null, page: 1 })}
+              onChange={(e) => onChange({ to: e.target.value || null })}
               className="w-40"
             />
           </div>
@@ -94,7 +94,7 @@ export function RangePicker({
             size="icon-sm"
             aria-label={`Previous ${STEP_UNIT[params.range]}`}
             disabled={!range}
-            onClick={() => range && onChange({ ...stepRange(range, -1), page: 1 })}
+            onClick={() => range && onChange({ ...stepRange(range, -1) })}
           >
             <ChevronLeft aria-hidden />
           </Button>
@@ -108,7 +108,7 @@ export function RangePicker({
             size="icon-sm"
             aria-label={`Next ${STEP_UNIT[params.range]}`}
             disabled={!range}
-            onClick={() => range && onChange({ ...stepRange(range, 1), page: 1 })}
+            onClick={() => range && onChange({ ...stepRange(range, 1) })}
           >
             <ChevronRight aria-hidden />
           </Button>

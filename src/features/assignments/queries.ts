@@ -1,16 +1,20 @@
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { browserApi } from "@/lib/api/browser";
 import { invalidateAllExceptSession } from "@/lib/query/invalidate";
+import { joinPages, nextPage, removeFromPages, selectRows } from "@/lib/query/pages";
 import {
   answerTodo,
-  assignTask,
+  assignTasks,
   copyAssignments,
   getAssignment,
   getMyAssignment,
@@ -19,6 +23,8 @@ import {
   getTodoSummary,
   listAssignments,
   listAllHistory,
+  listAvailableTasks,
+  listAvailableUsers,
   listMyAssignments,
   listMyHistory,
   listMyTasks,
@@ -27,31 +33,71 @@ import {
   updateAssignment,
 } from "./api";
 import type {
-  AllHistoryQuery,
+  AllHistoryFilter,
   AssignmentCreate,
+  AssignmentListFilter,
   AssignmentListQuery,
   AssignmentUpdate,
+  AvailableTasksQuery,
+  AvailableUsersQuery,
   CopyRequest,
   DueDatesQuery,
-  MyAssignmentListQuery,
-  MyHistoryQuery,
+  MyAssignmentListFilter,
+  MyHistoryFilter,
   TodoAnswer,
-  TodoListQuery,
+  TodoListFilter,
 } from "./types";
 
 export const assignmentKeys = {
   all: ["assignments"] as const,
   lists: () => [...assignmentKeys.all, "list"] as const,
   list: (query: AssignmentListQuery) => [...assignmentKeys.lists(), query] as const,
+  pages: (query: AssignmentListFilter) => [...assignmentKeys.lists(), "pages", query] as const,
   details: () => [...assignmentKeys.all, "detail"] as const,
   detail: (id: string) => [...assignmentKeys.details(), id] as const,
   dueDates: (query: DueDatesQuery) => [...assignmentKeys.all, "due-dates", query] as const,
+  /** What the Assign Task form can still offer; stale as soon as anything is assigned. */
+  availableUsers: (query: AvailableUsersQuery) =>
+    [...assignmentKeys.all, "available-users", query] as const,
+  availableTasks: (query: AvailableTasksQuery) =>
+    [...assignmentKeys.all, "available-tasks", query] as const,
   /** My tasks (a User's own assignments). */
-  mine: (query: MyAssignmentListQuery) => [...assignmentKeys.all, "mine", query] as const,
+  mine: (query: MyAssignmentListFilter) => [...assignmentKeys.all, "mine", query] as const,
   myDetail: (id: string) => [...assignmentKeys.all, "mine-detail", id] as const,
 };
 
+/** The same choices apart from the words searched for. */
+const sameExceptSearch = (a: { search?: string | null }, b: { search?: string | null }) =>
+  JSON.stringify({ ...a, search: undefined }) === JSON.stringify({ ...b, search: undefined });
+
 export const assignmentQueries = {
+  // Both keep the last results while a new search loads, but not when the other side of the form or
+  // the type changes: those results may no longer be offered.
+  availableUsers: (query: AvailableUsersQuery) =>
+    queryOptions({
+      queryKey: assignmentKeys.availableUsers(query),
+      queryFn: () => listAvailableUsers(browserApi, query),
+      placeholderData: (previous, previousQuery) =>
+        previousQuery && sameExceptSearch(previousQuery.queryKey[2], query) ? previous : undefined,
+    }),
+  availableTasks: (query: AvailableTasksQuery) =>
+    queryOptions({
+      queryKey: assignmentKeys.availableTasks(query),
+      queryFn: () => listAvailableTasks(browserApi, query),
+      placeholderData: (previous, previousQuery) =>
+        previousQuery && sameExceptSearch(previousQuery.queryKey[2], query) ? previous : undefined,
+    }),
+  /** The assignment lists: one backend page at a time, added as one scrolls. */
+  pages: (query: AssignmentListFilter) =>
+    infiniteQueryOptions({
+      queryKey: assignmentKeys.pages(query),
+      queryFn: ({ pageParam }) => listAssignments(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectRows,
+      placeholderData: keepPreviousData,
+    }),
+  /** One page only: the Copy dialog's source. */
   list: (query: AssignmentListQuery) =>
     queryOptions({
       queryKey: assignmentKeys.list(query),
@@ -65,10 +111,13 @@ export const assignmentQueries = {
       queryFn: () => getAssignment(browserApi, id),
       staleTime: 0,
     }),
-  mine: (query: MyAssignmentListQuery) =>
-    queryOptions({
+  mine: (query: MyAssignmentListFilter) =>
+    infiniteQueryOptions({
       queryKey: assignmentKeys.mine(query),
-      queryFn: () => listMyAssignments(browserApi, query),
+      queryFn: ({ pageParam }) => listMyAssignments(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectRows,
       placeholderData: keepPreviousData,
     }),
   myDetail: (id: string) =>
@@ -85,13 +134,20 @@ export const assignmentQueries = {
     }),
 };
 
+export const useAssignmentPages = (query: AssignmentListFilter) =>
+  useInfiniteQuery(assignmentQueries.pages(query));
+/** One page, for the Copy dialog. */
 export const useAssignmentList = (query: AssignmentListQuery) =>
   useQuery(assignmentQueries.list(query));
 export const useAssignment = (id: string | null) =>
   useQuery({ ...assignmentQueries.detail(id ?? ""), enabled: id !== null });
-export const useMyAssignments = (query: MyAssignmentListQuery) =>
-  useQuery(assignmentQueries.mine(query));
+export const useMyAssignments = (query: MyAssignmentListFilter) =>
+  useInfiniteQuery(assignmentQueries.mine(query));
 export const useMyAssignment = (id: string) => useQuery(assignmentQueries.myDetail(id));
+export const useAvailableUsers = (query: AvailableUsersQuery, enabled = true) =>
+  useQuery({ ...assignmentQueries.availableUsers(query), enabled });
+export const useAvailableTasks = (query: AvailableTasksQuery) =>
+  useQuery(assignmentQueries.availableTasks(query));
 /** `null` while the schedule is incomplete: nothing is asked of the server. */
 export const useDueDates = (query: DueDatesQuery | null) =>
   useQuery({
@@ -102,11 +158,17 @@ export const useDueDates = (query: DueDatesQuery | null) =>
 // Assigning, changing and copying create or remove Todos, which the Todos screens, calendars, history
 // and reports of the users involved show: refresh all server data (FE-DATA-003).
 
-export function useAssignTask() {
+export function useAssignTasks() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: AssignmentCreate) => assignTask(browserApi, body),
+    mutationFn: (body: AssignmentCreate) => assignTasks(browserApi, body),
     onSuccess: () => invalidateAllExceptSession(queryClient),
+    // Someone else assigned at the same moment: what the form offers is out of date.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: assignmentKeys.all });
+      }
+    },
   });
 }
 
@@ -141,21 +203,31 @@ export function useCopyAssignments() {
 export const todoKeys = {
   all: ["todos"] as const,
   lists: () => [...todoKeys.all, "list"] as const,
-  list: (query: TodoListQuery) => [...todoKeys.lists(), query] as const,
+  list: (query: TodoListFilter) => [...todoKeys.lists(), query] as const,
   /** `null`: today, as the server counts it. */
   summary: (date: string | null) => [...todoKeys.all, "summary", date] as const,
   calendar: (month: string | null) => [...todoKeys.all, "calendar", month] as const,
   pendingCounts: (year: number | null) => [...todoKeys.all, "pending-counts", year] as const,
-  history: (query: MyHistoryQuery) => [...todoKeys.all, "history", query] as const,
-  allHistory: (query: AllHistoryQuery) => [...todoKeys.all, "history-all", query] as const,
+  history: (query: MyHistoryFilter) => [...todoKeys.all, "history", query] as const,
+  allHistory: (query: AllHistoryFilter) => [...todoKeys.all, "history-all", query] as const,
   myTasks: () => [...todoKeys.all, "my-tasks"] as const,
 };
 
+type HistoryPage = Awaited<ReturnType<typeof listAllHistory | typeof listMyHistory>>;
+
+/** History rows are answers: each is known by its Todo. */
+const selectHistory = ({ pages }: InfiniteData<HistoryPage, number>) =>
+  joinPages(pages, (item) => item.todo_id);
+
 export const todoQueries = {
-  list: (query: TodoListQuery) =>
-    queryOptions({
+  /** One backend page at a time, added to the list as one scrolls. */
+  list: (query: TodoListFilter) =>
+    infiniteQueryOptions({
       queryKey: todoKeys.list(query),
-      queryFn: () => listMyTodos(browserApi, query),
+      queryFn: ({ pageParam }) => listMyTodos(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectRows,
       placeholderData: keepPreviousData,
     }),
   summary: (date: string | null) =>
@@ -176,16 +248,22 @@ export const todoQueries = {
       queryFn: () => getPendingCounts(browserApi, year),
       placeholderData: keepPreviousData,
     }),
-  history: (query: MyHistoryQuery) =>
-    queryOptions({
+  history: (query: MyHistoryFilter) =>
+    infiniteQueryOptions({
       queryKey: todoKeys.history(query),
-      queryFn: () => listMyHistory(browserApi, query),
+      queryFn: ({ pageParam }) => listMyHistory(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectHistory,
       placeholderData: keepPreviousData,
     }),
-  allHistory: (query: AllHistoryQuery) =>
-    queryOptions({
+  allHistory: (query: AllHistoryFilter) =>
+    infiniteQueryOptions({
       queryKey: todoKeys.allHistory(query),
-      queryFn: () => listAllHistory(browserApi, query),
+      queryFn: ({ pageParam }) => listAllHistory(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectHistory,
       placeholderData: keepPreviousData,
     }),
   myTasks: () =>
@@ -196,15 +274,15 @@ export const todoQueries = {
     }),
 };
 
-export const useMyTodos = (query: TodoListQuery) => useQuery(todoQueries.list(query));
+export const useMyTodos = (query: TodoListFilter) => useInfiniteQuery(todoQueries.list(query));
 export const useTodoSummary = (date: string | null) => useQuery(todoQueries.summary(date));
 export const useTodoCalendar = (month: string | null) => useQuery(todoQueries.calendar(month));
 export const usePendingCounts = (year: number | null, enabled = true) =>
   useQuery({ ...todoQueries.pendingCounts(year), enabled });
-export const useMyHistory = (query: MyHistoryQuery, enabled = true) =>
-  useQuery({ ...todoQueries.history(query), enabled });
-export const useAllHistory = (query: AllHistoryQuery, enabled = true) =>
-  useQuery({ ...todoQueries.allHistory(query), enabled });
+export const useMyHistory = (query: MyHistoryFilter, enabled = true) =>
+  useInfiniteQuery({ ...todoQueries.history(query), enabled });
+export const useAllHistory = (query: AllHistoryFilter, enabled = true) =>
+  useInfiniteQuery({ ...todoQueries.allHistory(query), enabled });
 export const useMyTasks = (enabled = true) => useQuery({ ...todoQueries.myTasks(), enabled });
 
 type TodoPage = Awaited<ReturnType<typeof listMyTodos>>;
@@ -242,11 +320,10 @@ export function useAnswerTodos() {
     onSuccess: (outcomes) => {
       const leaving = new Set(outcomes.filter((o) => o.result !== "failed").map((o) => o.id));
       if (leaving.size === 0) return;
-      queryClient.setQueriesData<TodoPage>({ queryKey: todoKeys.lists() }, (page) => {
-        if (!page) return page;
-        const items = page.items.filter((t) => !leaving.has(t.id));
-        return { ...page, items, total: page.total - (page.items.length - items.length) };
-      });
+      queryClient.setQueriesData<InfiniteData<TodoPage, number>>(
+        { queryKey: todoKeys.lists() },
+        (data) => data && { ...data, pages: removeFromPages(data.pages, leaving) },
+      );
       return invalidateAllExceptSession(queryClient);
     },
   });

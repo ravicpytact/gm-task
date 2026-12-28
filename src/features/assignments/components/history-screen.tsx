@@ -5,8 +5,9 @@ import { useState } from "react";
 import { toUserMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth/client";
 import { formatDate } from "@/lib/format";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { FilterSelect } from "@/components/data-table/filter-select";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -49,8 +50,8 @@ export function HistoryScreen() {
         <DateRangeInputs
           from={dateFrom}
           to={dateTo}
-          onFromChange={(from) => void setParams({ from, page: 1 })}
-          onToChange={(to) => void setParams({ to, page: 1 })}
+          onFromChange={(from) => void setParams({ from })}
+          onToChange={(to) => void setParams({ to })}
         />
         {allUsers ? (
           <>
@@ -61,7 +62,7 @@ export function HistoryScreen() {
                 hideInvited
                 clearable
                 value={params.user}
-                onChange={(user) => void setParams({ user, page: 1 })}
+                onChange={(user) => void setParams({ user })}
                 knownLabels={Object.fromEntries(
                   (rows ?? []).flatMap((i) => (i.user ? [[i.user.id, personName(i.user)]] : [])),
                 )}
@@ -73,7 +74,7 @@ export function HistoryScreen() {
                 placeholder="Task: All"
                 clearable
                 value={params.task}
-                onChange={(task) => void setParams({ task, page: 1 })}
+                onChange={(task) => void setParams({ task })}
                 knownLabels={Object.fromEntries((rows ?? []).map((i) => [i.task.id, i.task.name]))}
               />
             </div>
@@ -83,22 +84,20 @@ export function HistoryScreen() {
             label="Task"
             value={params.task}
             options={myTasks.map((t) => ({ value: t.id, label: t.name }))}
-            onChange={(task) => void setParams({ task, page: 1 })}
+            onChange={(task) => void setParams({ task })}
           />
         )}
         <FilterSelect
           label="Frequency"
           value={params.frequency}
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-          onChange={(frequency) =>
-            void setParams({ frequency: frequency as Frequency | null, page: 1 })
-          }
+          onChange={(frequency) => void setParams({ frequency: frequency as Frequency | null })}
         />
       </div>
 
       {history.isPending ? (
         <TableSkeleton rows={6} />
-      ) : history.isError ? (
+      ) : history.isError && !history.data ? (
         <ErrorState message={toUserMessage(history.error)} onRetry={() => void history.refetch()} />
       ) : history.data.items.length === 0 ? (
         <EmptyState
@@ -118,7 +117,6 @@ export function HistoryScreen() {
                     task: null,
                     frequency: null,
                     user: null,
-                    page: 1,
                   })
                 }
               >
@@ -134,14 +132,12 @@ export function HistoryScreen() {
             caption={allUsers ? "Completed Todos" : "My completed Todos"}
             showUser={allUsers}
             showTask
-            refreshing={history.isFetching}
+            refreshing={isRefreshing(history)}
           />
-          <DataTablePagination
-            page={history.data.page}
-            pageSize={history.data.page_size}
+          <LoadMore
+            shown={history.data.items.length}
             total={history.data.total}
-            totalPages={history.data.total_pages}
-            onPageChange={(page) => void setParams({ page })}
+            {...loadMoreProps(history)}
           />
         </>
       )}

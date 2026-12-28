@@ -3,5 +3,6 @@ export { TaskDetail } from "./components/task-detail";
 export { TaskListScreen } from "./components/task-list-screen";
 export { TaskPicker } from "./components/task-picker";
 export { taskKeys, useTaskList, useTaskTypes } from "./queries";
-export type { Task, TaskTypeInfo } from "./types";
+export { TASK_TYPES } from "./constants";
+export type { Task, TaskType, TaskTypeInfo } from "./types";
 export { taskPath, typeLabel } from "./utils";

@@ -14,3 +14,6 @@ export type UserListQuery = NonNullable<
 export type UserStatus = NonNullable<UserListQuery["status"]>;
 export type UserSortField = NonNullable<UserListQuery["sort_by"]>;
 export type RoleCode = NonNullable<UserListQuery["role"]>;
+
+// Lists without their page: they load page after page as one scrolls (lib/query/pages).
+export type UserListFilter = Omit<UserListQuery, "page">;

@@ -1,13 +1,12 @@
 import type { inferParserType } from "nuqs/server";
 import { TASKS_PAGE_SIZE, TYPE_LABELS, taskListParsers } from "./constants";
-import type { TaskListQuery, TaskType, TaskTypeInfo } from "./types";
+import type { TaskListFilter, TaskType, TaskTypeInfo } from "./types";
 
 export type TaskListParams = inferParserType<typeof taskListParsers>;
 
 /** The backend query a Task List URL asks for (a plain literal: see nextjs-api-client). */
-export function toTaskListQuery(params: TaskListParams): TaskListQuery {
+export function toTaskListQuery(params: TaskListParams): TaskListFilter {
   return {
-    page: params.page,
     page_size: TASKS_PAGE_SIZE,
     sort_by: params.sort,
     sort_order: params.order,
@@ -24,6 +23,8 @@ export function typeLabel(type: string, types: TaskTypeInfo[] | undefined): stri
 /** "Users will answer: 1, 2, 3, 4, No, Other (5 or more)" (Screen 17). */
 export function answerPreview(info: TaskTypeInfo): string {
   if (info.accepts_time) return "Any time, e.g. 06:30";
+  if (info.accepts_duration) return "Hours and minutes, e.g. 1 h 20 min (0 if not done)";
+  if (info.accepts_count) return "Any whole number, e.g. 40 (0 if not done)";
   const options = info.options.map((o) => o.label);
   if (info.has_other) options.push(`Other (${info.other_min ?? 5} or more)`);
   return options.join(", ");

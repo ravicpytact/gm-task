@@ -1,6 +1,8 @@
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -8,6 +10,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { browserApi } from "@/lib/api/browser";
 import { invalidateAllExceptSession } from "@/lib/query/invalidate";
+import { nextPage, selectRows } from "@/lib/query/pages";
 import {
   createTask,
   deleteTask,
@@ -17,12 +20,13 @@ import {
   listTaskTypes,
   updateTask,
 } from "./api";
-import type { TaskCreate, TaskListQuery, TaskUpdate } from "./types";
+import type { TaskCreate, TaskListFilter, TaskListQuery, TaskUpdate } from "./types";
 
 export const taskKeys = {
   all: ["tasks"] as const,
   lists: () => [...taskKeys.all, "list"] as const,
   list: (query: TaskListQuery) => [...taskKeys.lists(), query] as const,
+  pages: (query: TaskListFilter) => [...taskKeys.lists(), "pages", query] as const,
   details: () => [...taskKeys.all, "detail"] as const,
   detail: (id: string) => [...taskKeys.details(), id] as const,
   deletePreview: (id: string) => [...taskKeys.all, "delete-preview", id] as const,
@@ -30,6 +34,17 @@ export const taskKeys = {
 };
 
 export const taskQueries = {
+  /** The list screen: one backend page at a time, added as one scrolls. */
+  pages: (query: TaskListFilter) =>
+    infiniteQueryOptions({
+      queryKey: taskKeys.pages(query),
+      queryFn: ({ pageParam }) => listTasks(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectRows,
+      placeholderData: keepPreviousData,
+    }),
+  /** One page only: the searchable pickers. */
   list: (query: TaskListQuery) =>
     queryOptions({
       queryKey: taskKeys.list(query),
@@ -49,7 +64,7 @@ export const taskQueries = {
       queryFn: () => getTaskDeletePreview(browserApi, id),
       staleTime: 0,
     }),
-  /** The four answer types: fixed by the backend while the app runs. */
+  /** The answer types: fixed by the backend while the app runs. */
   types: () =>
     queryOptions({
       queryKey: taskKeys.types(),
@@ -58,6 +73,8 @@ export const taskQueries = {
     }),
 };
 
+export const useTaskPages = (query: TaskListFilter) => useInfiniteQuery(taskQueries.pages(query));
+/** One page, for pickers. */
 export const useTaskList = (query: TaskListQuery) => useQuery(taskQueries.list(query));
 export const useTaskTypes = () => useQuery(taskQueries.types());
 export const useTask = (id: string | null) =>

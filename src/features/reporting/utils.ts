@@ -1,7 +1,7 @@
 import type { inferParserType } from "nuqs/server";
 import { addDays, formatDate, formatMonth, monthOf, shiftMonth } from "@/lib/format";
 import { REPORT_PAGE_SIZE, reportParsers } from "./constants";
-import type { MyReportQuery, ReportQuery, ReportRange } from "./types";
+import type { MyReportQuery, ReportFilter, ReportRange } from "./types";
 
 export type ReportParams = inferParserType<typeof reportParsers>;
 
@@ -18,11 +18,10 @@ export function toMyReportQuery(params: ReportParams): MyReportQuery {
   };
 }
 
-export function toReportQuery(params: ReportParams): ReportQuery {
+export function toReportQuery(params: ReportParams): ReportFilter {
   return {
     ...toMyReportQuery(params),
     user_id: params.user ?? undefined,
-    page: params.page,
     page_size: REPORT_PAGE_SIZE,
   };
 }

@@ -1550,7 +1550,9 @@
                     "TIME",
                     "YES_NO",
                     "FOOD",
-                    "NUMBER"
+                    "NUMBER",
+                    "DURATION",
+                    "COUNT"
                   ],
                   "type": "string"
                 },
@@ -1913,8 +1915,8 @@
         "tags": [
           "Task Assignments"
         ],
-        "summary": "Purpose of this API is to assign a task to users",
-        "description": "Admin only (assignments.assignment.create). Send `user_ids` or `all_users=true` (every ACTIVE user now). Users who already have the task are skipped and listed. Start date defaults to today and must be today or later; weekdays are required for WEEKLY. If due today, today's Todo is created now.",
+        "summary": "Purpose of this API is to assign one or several tasks to users",
+        "description": "Admin only (assignments.assignment.create). Send `task_id` (one task) or `task_ids` (1-20 tasks, any mix of types), and `user_ids` or `all_users=true` (every ACTIVE user now). All tasks get the same schedule. With `task_ids`, tasks x users may be at most 1000. A user who already has a task is skipped for that task and listed. All or nothing: on an error, nothing is assigned. Start date defaults to today and must be today or later; weekdays are required for WEEKLY. If due today, today's Todo is created now.",
         "operationId": "assign_task_v1_assignments_post",
         "security": [
           {
@@ -2249,6 +2251,294 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StandardResponse_CopyResultRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assignments/available-users": {
+      "get": {
+        "tags": [
+          "Task Assignments"
+        ],
+        "summary": "Purpose of this API is to list the users the chosen tasks can be assigned to",
+        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name.",
+        "operationId": "available_users_v1_assignments_available_users_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "task_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Ids"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AssignmentUserRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assignments/available-tasks": {
+      "get": {
+        "tags": [
+          "Task Assignments"
+        ],
+        "summary": "Purpose of this API is to list the tasks that can be assigned to the chosen users",
+        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name.",
+        "operationId": "available_tasks_v1_assignments_available_tasks_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "user_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Ids"
+            }
+          },
+          {
+            "name": "all_users",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "All Users"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TIME",
+                    "YES_NO",
+                    "FOOD",
+                    "NUMBER",
+                    "DURATION",
+                    "COUNT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AssignmentTaskRead__"
                 }
               }
             }
@@ -4090,6 +4380,11 @@
             "format": "uuid",
             "title": "User Id"
           },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
           "next_due_dates": {
             "items": {
               "type": "string",
@@ -4103,6 +4398,7 @@
         "required": [
           "assignment_id",
           "user_id",
+          "task_id",
           "next_due_dates"
         ],
         "title": "AssignCreatedItem"
@@ -4146,6 +4442,15 @@
             "type": "string",
             "title": "Last Name"
           },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "task_name": {
+            "type": "string",
+            "title": "Task Name"
+          },
           "reason": {
             "type": "string",
             "title": "Reason"
@@ -4156,6 +4461,8 @@
           "user_id",
           "first_name",
           "last_name",
+          "task_id",
+          "task_name",
           "reason"
         ],
         "title": "AssignSkippedItem"
@@ -4163,9 +4470,35 @@
       "AssignmentCreate": {
         "properties": {
           "task_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Task Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id",
+            "description": "One task. Send either task_id or task_ids"
+          },
+          "task_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Ids",
+            "description": "Several tasks. Send either task_id or task_ids"
           },
           "user_ids": {
             "anyOf": [
@@ -4248,11 +4581,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "task_id",
           "frequency"
         ],
         "title": "AssignmentCreate",
-        "description": "POST /v1/assignments — one task to one, several or all ACTIVE users (ASG-R1–R6)."
+        "description": "POST /v1/assignments — one or several tasks to one, several or all ACTIVE users (ASG-R1–R6, R38)."
       },
       "AssignmentRead": {
         "properties": {
@@ -5618,6 +5950,122 @@
         ],
         "title": "PaginatedResponse[AssignmentRead]"
       },
+      "PaginatedResponse_AssignmentTaskRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentTaskRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          },
+          "prev_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[AssignmentTaskRead]"
+      },
+      "PaginatedResponse_AssignmentUserRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentUserRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          },
+          "prev_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "total_pages"
+        ],
+        "title": "PaginatedResponse[AssignmentUserRead]"
+      },
       "PaginatedResponse_HistoryItemRead_": {
         "properties": {
           "items": {
@@ -6746,6 +7194,72 @@
         ],
         "title": "StandardResponse[PaginatedResponse[AssignmentRead]]"
       },
+      "StandardResponse_PaginatedResponse_AssignmentTaskRead__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaginatedResponse_AssignmentTaskRead_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "StandardResponse[PaginatedResponse[AssignmentTaskRead]]"
+      },
+      "StandardResponse_PaginatedResponse_AssignmentUserRead__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaginatedResponse_AssignmentUserRead_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "StandardResponse[PaginatedResponse[AssignmentUserRead]]"
+      },
       "StandardResponse_PaginatedResponse_HistoryItemRead__": {
         "properties": {
           "data": {
@@ -7424,7 +7938,9 @@
               "TIME",
               "YES_NO",
               "FOOD",
-              "NUMBER"
+              "NUMBER",
+              "DURATION",
+              "COUNT"
             ],
             "title": "Type"
           }
@@ -7605,6 +8121,14 @@
             "type": "boolean",
             "title": "Accepts Time"
           },
+          "accepts_duration": {
+            "type": "boolean",
+            "title": "Accepts Duration"
+          },
+          "accepts_count": {
+            "type": "boolean",
+            "title": "Accepts Count"
+          },
           "has_other": {
             "type": "boolean",
             "title": "Has Other"
@@ -7627,6 +8151,8 @@
           "label",
           "options",
           "accepts_time",
+          "accepts_duration",
+          "accepts_count",
           "has_other"
         ],
         "title": "TaskTypeRead"

@@ -4,7 +4,8 @@ import { useQueryStates } from "nuqs";
 import { useState } from "react";
 import { isNotFound, toUserMessage } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { NotFoundState } from "@/components/feedback/not-found-state";
@@ -101,22 +102,19 @@ function MyTaskHistory({ taskId, today }: { taskId: string; today: string }) {
       <DateRangeInputs
         from={params.from ?? week.from}
         to={params.to ?? week.to}
-        onFromChange={(from) => void setParams({ from, page: 1 })}
-        onToChange={(to) => void setParams({ to, page: 1 })}
+        onFromChange={(from) => void setParams({ from })}
+        onToChange={(to) => void setParams({ to })}
       />
       {history.isPending ? (
         <TableSkeleton rows={3} />
-      ) : history.isError ? (
+      ) : history.isError && !history.data ? (
         <ErrorState message={toUserMessage(history.error)} onRetry={() => void history.refetch()} />
       ) : history.data.items.length === 0 ? (
         <EmptyState
           title="No answers in this period."
           action={
             filtered ? (
-              <Button
-                variant="outline"
-                onClick={() => void setParams({ from: null, to: null, page: 1 })}
-              >
+              <Button variant="outline" onClick={() => void setParams({ from: null, to: null })}>
                 Back to this week
               </Button>
             ) : undefined
@@ -129,14 +127,12 @@ function MyTaskHistory({ taskId, today }: { taskId: string; today: string }) {
             caption="My answers to this task"
             showUser={false}
             showTask={false}
-            refreshing={history.isFetching}
+            refreshing={isRefreshing(history)}
           />
-          <DataTablePagination
-            page={history.data.page}
-            pageSize={history.data.page_size}
+          <LoadMore
+            shown={history.data.items.length}
             total={history.data.total}
-            totalPages={history.data.total_pages}
-            onPageChange={(page) => void setParams({ page })}
+            {...loadMoreProps(history)}
           />
         </div>
       )}

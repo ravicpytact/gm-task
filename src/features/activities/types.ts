@@ -14,3 +14,6 @@ export type TaskListQuery = NonNullable<
 export type TaskType = TaskCreate["type"];
 export type TaskStatus = NonNullable<TaskListQuery["status"]>;
 export type TaskSortField = NonNullable<TaskListQuery["sort_by"]>;
+
+// Lists without their page: they load page after page as one scrolls (lib/query/pages).
+export type TaskListFilter = Omit<TaskListQuery, "page">;

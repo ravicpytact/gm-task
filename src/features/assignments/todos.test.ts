@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { formatMonth, formatMonthShort } from "@/lib/format";
 import { OTHER_CHOICE } from "./constants";
-import { otherAnswerSchema, timeAnswerSchema } from "./schemas";
+import { countAnswerSchema, otherAnswerSchema, timeAnswerSchema } from "./schemas";
 import {
   addDays,
   answerText,
   calendarWeeks,
   draftAnswer,
+  durationText,
+  pickDuration,
   shiftMonth,
   toHistoryQuery,
   toTodoListQuery,
@@ -47,24 +49,22 @@ describe("calendar days", () => {
 
 describe("queries", () => {
   it("leaves the date out for today, so the server decides it", () => {
-    expect(toTodoListQuery({ date: null, frequency: null, search: "", page: 1 })).toEqual({
+    expect(toTodoListQuery({ date: null, frequency: null, search: "" })).toEqual({
       date: undefined,
       frequency: undefined,
       search: undefined,
-      page: 1,
       page_size: 20,
     });
   });
   it("defaults history to the current week", () => {
     const query = toHistoryQuery(
-      { from: null, to: null, user: null, task: null, frequency: "DAILY", page: 2 },
+      { from: null, to: null, user: null, task: null, frequency: "DAILY" },
       "2026-10-03",
     );
     expect(query).toMatchObject({
       date_from: "2026-09-28",
       date_to: "2026-10-04",
       frequency: "DAILY",
-      page: 2,
     });
   });
 });
@@ -86,6 +86,51 @@ describe("answers (contract §3–4)", () => {
     for (const bad of ["4", "5.5", "", "abc", "-7"]) {
       expect(otherAnswerSchema.safeParse(bad).error?.issues[0]?.message).toBe(
         "Enter a whole number of 5 or more.",
+      );
+    }
+  });
+});
+
+describe("Duration and Count (contract §3–4)", () => {
+  const duration = { accepts_time: false, accepts_duration: true };
+  const count = { accepts_time: false, accepts_count: true };
+  const draft = (text: string) => ({ taskType: "X", choice: null, text });
+  const ready = (value: string) => ({
+    state: "ready",
+    body: { response_value: value, is_other: false },
+  });
+
+  it("shows a duration as hours and minutes", () => {
+    expect(["80", "45", "120", "0", "1435"].map(durationText)).toEqual([
+      "1 h 20 min",
+      "45 min",
+      "2 h",
+      "0 min",
+      "23 h 55 min",
+    ]);
+  });
+  it("takes one pick above 0 as complete, and waits for both when the first is 0", () => {
+    expect(pickDuration("", "minutes", "30")).toBe("0:30");
+    expect(pickDuration("", "hours", "2")).toBe("2:0");
+    expect(pickDuration("", "hours", "0")).toBe("0:");
+    expect(pickDuration("0:", "minutes", "0")).toBe("0:0");
+    expect(pickDuration("0:30", "hours", "1")).toBe("1:30");
+  });
+  it("sends a duration as total minutes", () => {
+    expect(draftAnswer(draft("1:20"), duration)).toEqual(ready("80"));
+    expect(draftAnswer(draft("0:0"), duration)).toEqual(ready("0"));
+    expect(draftAnswer(draft(""), duration)).toEqual({ state: "empty" });
+    expect(draftAnswer(draft("0:"), duration)).toEqual({
+      state: "invalid",
+      message: "Choose hours and minutes.",
+    });
+  });
+  it("sends a count as a whole number, 0 included", () => {
+    expect(draftAnswer(draft(" 040 "), count)).toEqual(ready("40"));
+    expect(draftAnswer(draft("0"), count)).toEqual(ready("0"));
+    for (const bad of ["2.5", "-1", "abc", "1234567890"]) {
+      expect(countAnswerSchema.safeParse(bad).error?.issues[0]?.message).toBe(
+        "Enter a whole number of 0 or more.",
       );
     }
   });

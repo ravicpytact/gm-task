@@ -13,6 +13,14 @@ export type AssignmentListQuery = NonNullable<
 export type DueDatesQuery =
   Operations["due_dates_preview_v1_assignments_due_dates_preview_get"]["parameters"]["query"];
 
+// What the Assign Task form can still offer (contract §7).
+export type AvailableUsersQuery = NonNullable<
+  Operations["available_users_v1_assignments_available_users_get"]["parameters"]["query"]
+>;
+export type AvailableTasksQuery = NonNullable<
+  Operations["available_tasks_v1_assignments_available_tasks_get"]["parameters"]["query"]
+>;
+
 export type Frequency = AssignmentCreate["frequency"];
 export type Weekday = AssignmentCreate["weekdays"][number];
 export type AssignmentStatusFilter = NonNullable<AssignmentListQuery["status"]>;
@@ -28,6 +36,8 @@ export type MyTask = Schemas["HistoryTaskRead"];
 export type TodoListQuery = NonNullable<
   Operations["my_todos_v1_me_todos_get"]["parameters"]["query"]
 >;
+/** The Todo list without its page: the list loads page after page as one scrolls. */
+export type TodoListFilter = Omit<TodoListQuery, "page">;
 export type MyHistoryQuery = NonNullable<
   Operations["my_history_v1_me_history_get"]["parameters"]["query"]
 >;
@@ -40,3 +50,9 @@ export type MyAssignment = Schemas["MyAssignmentRead"];
 export type MyAssignmentListQuery = NonNullable<
   Operations["my_assignments_v1_me_assignments_get"]["parameters"]["query"]
 >;
+
+// Lists without their page: they load page after page as one scrolls (lib/query/pages).
+export type AssignmentListFilter = Omit<AssignmentListQuery, "page">;
+export type MyAssignmentListFilter = Omit<MyAssignmentListQuery, "page">;
+export type MyHistoryFilter = Omit<MyHistoryQuery, "page">;
+export type AllHistoryFilter = Omit<AllHistoryQuery, "page">;

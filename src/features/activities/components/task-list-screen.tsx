@@ -7,10 +7,11 @@ import { useMemo, useState } from "react";
 import { toUserMessage } from "@/lib/api";
 import { Can } from "@/lib/auth/client";
 import { formatDateTime } from "@/lib/format";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { FilterSelect } from "@/components/data-table/filter-select";
 import { SearchInput } from "@/components/data-table/search-input";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -23,7 +24,7 @@ import {
   TASK_TYPES,
   taskListParsers,
 } from "../constants";
-import { useTaskList, useTaskTypes } from "../queries";
+import { useTaskPages, useTaskTypes } from "../queries";
 import type { Task, TaskStatus, TaskType } from "../types";
 import { taskPath, toTaskListQuery, typeLabel } from "../utils";
 import { useTaskActions } from "./task-actions";
@@ -35,13 +36,13 @@ import { TaskStatusBadge } from "./task-status-badge";
 /** Screen 16 — Task List (Admin). On screen the word is always "Task". */
 export function TaskListScreen() {
   const [params, setParams] = useQueryStates(taskListParsers);
-  const list = useTaskList(toTaskListQuery(params));
+  const list = useTaskPages(toTaskListQuery(params));
   const types = useTaskTypes().data?.items;
   const [creating, setCreating] = useState(false);
   const { onAction, dialogs } = useTaskActions();
 
   const filtered = Boolean(params.search || params.type || params.status);
-  const clearFilters = () => void setParams({ search: "", type: null, status: null, page: 1 });
+  const clearFilters = () => void setParams({ search: "", type: null, status: null });
 
   const columns = useMemo<DataColumn<Task>[]>(
     () => [
@@ -105,7 +106,7 @@ export function TaskListScreen() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput
           value={params.search}
-          onSearch={(search) => void setParams({ search, page: 1 })}
+          onSearch={(search) => void setParams({ search })}
           label="Search tasks"
           placeholder="Search tasks"
         />
@@ -113,19 +114,19 @@ export function TaskListScreen() {
           label="Type"
           value={params.type}
           options={TASK_TYPES.map((t) => ({ value: t, label: typeLabel(t, types) }))}
-          onChange={(type) => void setParams({ type: type as TaskType | null, page: 1 })}
+          onChange={(type) => void setParams({ type: type as TaskType | null })}
         />
         <FilterSelect
           label="Status"
           value={params.status}
           options={TASK_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
-          onChange={(status) => void setParams({ status: status as TaskStatus | null, page: 1 })}
+          onChange={(status) => void setParams({ status: status as TaskStatus | null })}
         />
       </div>
 
       {list.isPending ? (
         <TableSkeleton rows={8} />
-      ) : list.isError ? (
+      ) : list.isError && !list.data ? (
         <ErrorState message={toUserMessage(list.error)} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         filtered ? (
@@ -159,20 +160,18 @@ export function TaskListScreen() {
             renderCard={(t) => (
               <TaskCard task={t} typeLabel={typeLabel(t.type, types)} onAction={onAction} />
             )}
-            refreshing={list.isFetching}
+            refreshing={isRefreshing(list)}
             sort={{
               by: params.sort,
               order: params.order,
               onSortChange: (sort, order) =>
-                void setParams({ sort: sort as typeof params.sort, order, page: 1 }),
+                void setParams({ sort: sort as typeof params.sort, order }),
             }}
           />
-          <DataTablePagination
-            page={list.data.page}
-            pageSize={list.data.page_size}
+          <LoadMore
+            shown={list.data.items.length}
             total={list.data.total}
-            totalPages={list.data.total_pages}
-            onPageChange={(page) => void setParams({ page })}
+            {...loadMoreProps(list)}
           />
         </>
       )}

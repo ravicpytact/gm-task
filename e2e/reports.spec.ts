@@ -48,7 +48,7 @@ test.describe("reports and history, as Admin", () => {
       .click();
     await expect(page).toHaveURL(new RegExp(`user=${me.id}`));
     await expect(visible(page, myName).first()).toBeVisible();
-    await expect(page.getByText(/^1–1 of 1$/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText(/^Showing 1 of 1$/).filter({ visible: true })).toBeVisible();
   });
 
   test("history shows everyone, or one person", async ({ page, request }) => {

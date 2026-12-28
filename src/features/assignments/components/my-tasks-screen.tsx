@@ -5,8 +5,9 @@ import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { toUserMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -84,7 +85,7 @@ export function MyTasksScreen() {
         spacing={0}
         value={params.status}
         onValueChange={(value) =>
-          value && void setParams({ status: value as AssignmentStatusFilter, page: 1 })
+          value && void setParams({ status: value as AssignmentStatusFilter })
         }
         aria-label="Show"
         className="mb-4 w-full sm:w-fit"
@@ -102,7 +103,7 @@ export function MyTasksScreen() {
 
       {list.isPending ? (
         <TableSkeleton rows={4} />
-      ) : list.isError ? (
+      ) : list.isError && !list.data ? (
         <ErrorState message={toUserMessage(list.error)} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <EmptyState title={EMPTY[params.status]} />
@@ -113,15 +114,13 @@ export function MyTasksScreen() {
             rows={list.data.items}
             columns={columns}
             getRowId={(a) => a.id}
-            refreshing={list.isFetching}
+            refreshing={isRefreshing(list)}
             renderCard={(a) => <MyTaskCard assignment={a} types={types} today={today} />}
           />
-          <DataTablePagination
-            page={list.data.page}
-            pageSize={list.data.page_size}
+          <LoadMore
+            shown={list.data.items.length}
             total={list.data.total}
-            totalPages={list.data.total_pages}
-            onPageChange={(page) => void setParams({ page })}
+            {...loadMoreProps(list)}
           />
         </>
       )}

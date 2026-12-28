@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toUserMessage } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { FilterSelect } from "@/components/data-table/filter-select";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { taskPath } from "@/features/activities";
 import { PersonName, userPath } from "@/features/users";
 import { FREQUENCIES, FREQUENCY_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS } from "../constants";
-import { useAssignmentList } from "../queries";
+import { useAssignmentPages } from "../queries";
 import type { Assignment, AssignmentStatusFilter, Frequency } from "../types";
 import {
   frequencyText,
@@ -51,7 +52,7 @@ export function DetailAssignmentsTab({
   setParams: (changes: DetailChanges) => void;
 }) {
   const [today] = useState(todayIso);
-  const list = useAssignmentList(toDetailAssignmentQuery(params, scope));
+  const list = useAssignmentPages(toDetailAssignmentQuery(params, scope));
   const { onAction, dialogs } = useAssignmentActions();
   const forUser = scope.kind === "user";
 
@@ -134,10 +135,7 @@ export function DetailAssignmentsTab({
       <EmptyState
         title="No assignments match these filters."
         action={
-          <Button
-            variant="outline"
-            onClick={() => setParams({ frequency: null, status: null, page: 1 })}
-          >
+          <Button variant="outline" onClick={() => setParams({ frequency: null, status: null })}>
             Clear filters
           </Button>
         }
@@ -147,7 +145,7 @@ export function DetailAssignmentsTab({
       <EmptyState
         title="No active assignments."
         action={
-          <Button variant="outline" onClick={() => setParams({ status: "ALL", page: 1 })}>
+          <Button variant="outline" onClick={() => setParams({ status: "ALL" })}>
             Show all
           </Button>
         }
@@ -164,21 +162,19 @@ export function DetailAssignmentsTab({
           value={params.status}
           includeAll={false}
           options={STATUS_FILTERS.map((s) => ({ value: s, label: STATUS_FILTER_LABELS[s] }))}
-          onChange={(status) =>
-            setParams({ status: status as AssignmentStatusFilter | null, page: 1 })
-          }
+          onChange={(status) => setParams({ status: status as AssignmentStatusFilter | null })}
         />
         <FilterSelect
           label="Frequency"
           value={params.frequency}
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-          onChange={(frequency) => setParams({ frequency: frequency as Frequency | null, page: 1 })}
+          onChange={(frequency) => setParams({ frequency: frequency as Frequency | null })}
         />
       </div>
 
       {list.isPending ? (
         <TableSkeleton rows={4} />
-      ) : list.isError ? (
+      ) : list.isError && !list.data ? (
         <ErrorState message={toUserMessage(list.error)} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         empty
@@ -189,7 +185,7 @@ export function DetailAssignmentsTab({
             rows={list.data.items}
             columns={columns}
             getRowId={(a) => a.id}
-            refreshing={list.isFetching}
+            refreshing={isRefreshing(list)}
             renderCard={(a) => {
               const next = nextDueLabel(a.next_due_dates, today);
               return (
@@ -207,12 +203,10 @@ export function DetailAssignmentsTab({
               );
             }}
           />
-          <DataTablePagination
-            page={list.data.page}
-            pageSize={list.data.page_size}
+          <LoadMore
+            shown={list.data.items.length}
             total={list.data.total}
-            totalPages={list.data.total_pages}
-            onPageChange={(page) => setParams({ page })}
+            {...loadMoreProps(list)}
           />
         </>
       )}

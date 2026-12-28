@@ -17,7 +17,6 @@ const params = (over: Partial<ReportParams> = {}): ReportParams => ({
   from: null,
   to: null,
   user: null,
-  page: 1,
   ...over,
 });
 
@@ -37,10 +36,9 @@ describe("report queries", () => {
   it("leaves the day out for today, so the server decides it", () => {
     expect(toMyReportQuery(params()).day).toBeUndefined();
   });
-  it("adds the person and the page for the Admin report", () => {
-    expect(toReportQuery(params({ user: "u1", page: 2 }))).toMatchObject({
+  it("adds the person for the Admin report", () => {
+    expect(toReportQuery(params({ user: "u1" }))).toMatchObject({
       user_id: "u1",
-      page: 2,
       page_size: 20,
     });
   });

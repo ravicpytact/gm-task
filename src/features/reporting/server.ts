@@ -20,9 +20,9 @@ export async function prefetchReport(
   const api = await getServerApi();
   if (allUsers) {
     const query = toReportQuery(params);
-    await queryClient.prefetchQuery({
+    await queryClient.prefetchInfiniteQuery({
       ...reportQueries.report(query),
-      queryFn: () => getReport(api, query),
+      queryFn: ({ pageParam }) => getReport(api, { ...query, page: pageParam }),
     });
   } else {
     const query = toMyReportQuery(params);

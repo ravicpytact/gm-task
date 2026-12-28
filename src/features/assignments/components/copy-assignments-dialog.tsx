@@ -121,6 +121,7 @@ function ChooseStep({
           render={(f) => (
             <UserPicker
               {...controlAria(f)}
+              modal
               activeOnly
               placeholder="Choose a person"
               value={f.value || null}
@@ -145,6 +146,7 @@ function ChooseStep({
           render={(f) => (
             <UserPicker
               {...controlAria(f)}
+              modal
               multiple
               activeOnly
               exclude={source ? [source] : []}

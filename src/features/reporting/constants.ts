@@ -1,4 +1,4 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 import { parseAsIsoDay, parseAsIsoMonth } from "@/lib/format";
 import type { RangeType } from "./types";
 
@@ -30,7 +30,6 @@ export const reportParsers = {
   from: parseAsIsoDay,
   to: parseAsIsoDay,
   user: parseAsString,
-  page: parseAsInteger.withDefault(1),
 };
 
 export const STATUS_TEXT: Record<string, string> = {
@@ -40,4 +39,4 @@ export const STATUS_TEXT: Record<string, string> = {
 };
 
 export const REPORT_LEGEND =
-  "T = Total, C = Completed (includes No), N = answered No, P = Pending, S = Status";
+  "T = Total, C = Completed (includes No), N = answered No or 0, P = Pending, S = Status";

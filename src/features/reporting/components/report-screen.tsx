@@ -4,8 +4,9 @@ import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 import { toUserMessage } from "@/lib/api";
 import { useCan } from "@/lib/auth/client";
+import { isRefreshing, loadMoreProps } from "@/lib/query/pages";
 import { DataTable, type DataColumn } from "@/components/data-table/data-table";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { LoadMore } from "@/components/data-table/load-more";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { TableSkeleton } from "@/components/feedback/skeletons";
@@ -56,7 +57,7 @@ export function ReportScreen() {
               hideInvited
               clearable
               value={params.user}
-              onChange={(user) => void setParams({ user, page: 1 })}
+              onChange={(user) => void setParams({ user })}
               knownLabels={Object.fromEntries(
                 (all.data?.users.items ?? []).map((r) => [r.user.id, personName(r.user)]),
               )}
@@ -65,11 +66,7 @@ export function ReportScreen() {
         ) : null}
       </div>
 
-      {problem ? null : allUsers ? (
-        <AllUsersReport query={all} onPage={(page) => void setParams({ page })} />
-      ) : (
-        <MyReportBody query={mine} />
-      )}
+      {problem ? null : allUsers ? <AllUsersReport query={all} /> : <MyReportBody query={mine} />}
     </>
   );
 }
@@ -78,13 +75,7 @@ function Legend() {
   return <p className="mt-4 type-caption">{REPORT_LEGEND}</p>;
 }
 
-function AllUsersReport({
-  query,
-  onPage,
-}: {
-  query: ReturnType<typeof useReport>;
-  onPage: (page: number) => void;
-}) {
+function AllUsersReport({ query }: { query: ReturnType<typeof useReport> }) {
   const columns = useMemo<DataColumn<ReportUserRow>[]>(
     () => [
       {
@@ -123,13 +114,13 @@ function AllUsersReport({
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return <ErrorState message={toUserMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   const { summary, users } = query.data;
 
   return (
-    <div className="flex flex-col gap-8" aria-busy={query.isFetching}>
+    <div className="flex flex-col gap-8" aria-busy={isRefreshing(query)}>
       <section aria-labelledby="summary-title" className="flex flex-col gap-3">
         <h2 id="summary-title" className="type-section-title">
           Overall Frequency Summary
@@ -150,7 +141,7 @@ function AllUsersReport({
               rows={users.items}
               columns={columns}
               getRowId={(r) => r.user.id}
-              refreshing={query.isFetching}
+              refreshing={isRefreshing(query)}
               renderCard={(r) => (
                 <Card size="sm">
                   <CardContent className="flex flex-col gap-2">
@@ -187,13 +178,7 @@ function AllUsersReport({
                 </Card>
               )}
             />
-            <DataTablePagination
-              page={users.page}
-              pageSize={users.page_size}
-              total={users.total}
-              totalPages={users.total_pages}
-              onPageChange={onPage}
-            />
+            <LoadMore shown={users.items.length} total={users.total} {...loadMoreProps(query)} />
           </>
         )}
         <Legend />

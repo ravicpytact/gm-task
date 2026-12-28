@@ -1,4 +1,4 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs/server";
+import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 import type { TaskSortField, TaskStatus, TaskType } from "./types";
 
 /** Permission codes this feature checks (docs/04-design/acm). The backend enforces them. */
@@ -9,7 +9,7 @@ export const TASK_PERMISSIONS = {
   delete: "activities.task.delete",
 } as const;
 
-export const TASK_TYPES: TaskType[] = ["TIME", "YES_NO", "FOOD", "NUMBER"];
+export const TASK_TYPES: TaskType[] = ["TIME", "YES_NO", "FOOD", "NUMBER", "DURATION", "COUNT"];
 export const TASK_STATUSES: TaskStatus[] = ["ACTIVE", "INACTIVE"];
 export const STATUS_LABELS: Record<TaskStatus, string> = { ACTIVE: "Active", INACTIVE: "Inactive" };
 
@@ -19,6 +19,8 @@ export const TYPE_LABELS: Record<TaskType, string> = {
   YES_NO: "Yes-No",
   FOOD: "Food",
   NUMBER: "Number",
+  DURATION: "Duration",
+  COUNT: "Count",
 };
 
 export const TASKS_PAGE_SIZE = 20;
@@ -26,7 +28,6 @@ const SORT_FIELDS: TaskSortField[] = ["name", "updated_at"];
 
 /** What the Task List shows lives in the URL (FE-DATA-004); shared by browser and prefetch. */
 export const taskListParsers = {
-  page: parseAsInteger.withDefault(1),
   search: parseAsString.withDefault(""),
   type: parseAsStringLiteral(TASK_TYPES),
   status: parseAsStringLiteral(TASK_STATUSES),

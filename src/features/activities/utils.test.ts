@@ -9,6 +9,8 @@ const number: TaskTypeInfo = {
     .map((v) => ({ value: v, label: v }))
     .concat({ value: "NO", label: "No" }),
   accepts_time: false,
+  accepts_duration: false,
+  accepts_count: false,
   has_other: true,
   other_min: 5,
 };
@@ -17,6 +19,8 @@ const time: TaskTypeInfo = {
   label: "Time",
   options: [],
   accepts_time: true,
+  accepts_duration: false,
+  accepts_count: false,
   has_other: false,
 };
 
@@ -26,6 +30,15 @@ describe("answerPreview (Screen 17)", () => {
   });
   it("describes a time answer", () => {
     expect(answerPreview(time)).toBe("Any time, e.g. 06:30");
+  });
+  it("describes Duration and Count answers", () => {
+    const typed = { ...time, accepts_time: false };
+    expect(answerPreview({ ...typed, type: "DURATION", accepts_duration: true })).toBe(
+      "Hours and minutes, e.g. 1 h 20 min (0 if not done)",
+    );
+    expect(answerPreview({ ...typed, type: "COUNT", accepts_count: true })).toBe(
+      "Any whole number, e.g. 40 (0 if not done)",
+    );
   });
 });
 
@@ -41,7 +54,6 @@ describe("toTaskListQuery", () => {
   it("sends only the filters that are set", () => {
     expect(
       toTaskListQuery({
-        page: 2,
         search: "",
         type: "FOOD",
         status: null,
@@ -49,7 +61,6 @@ describe("toTaskListQuery", () => {
         order: "asc",
       }),
     ).toEqual({
-      page: 2,
       page_size: 20,
       sort_by: "name",
       sort_order: "asc",

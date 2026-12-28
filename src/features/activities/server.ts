@@ -17,7 +17,10 @@ export async function prefetchTaskList(
   const api = await getServerApi();
   const queryClient = getQueryClient();
   await Promise.all([
-    queryClient.prefetchQuery({ ...taskQueries.list(query), queryFn: () => listTasks(api, query) }),
+    queryClient.prefetchInfiniteQuery({
+      ...taskQueries.pages(query),
+      queryFn: ({ pageParam }) => listTasks(api, { ...query, page: pageParam }),
+    }),
     queryClient.prefetchQuery({ ...taskQueries.types(), queryFn: () => listTaskTypes(api) }),
   ]);
   return queryClient;

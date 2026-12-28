@@ -1,6 +1,8 @@
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -9,6 +11,7 @@ import { ApiError } from "@/lib/api";
 import { browserApi } from "@/lib/api/browser";
 import { sessionKeys } from "@/lib/auth/session-query";
 import { invalidateAllExceptSession } from "@/lib/query/invalidate";
+import { nextPage, selectRows } from "@/lib/query/pages";
 import {
   changeUserStatus,
   deleteUser,
@@ -23,12 +26,13 @@ import {
   sendPasswordLink,
   updateMyProfile,
 } from "./api";
-import type { Invite, ProfileUpdate, UserEdit, UserListQuery } from "./types";
+import type { Invite, ProfileUpdate, UserEdit, UserListFilter, UserListQuery } from "./types";
 
 export const userKeys = {
   all: ["users"] as const,
   lists: () => [...userKeys.all, "list"] as const,
   list: (query: UserListQuery) => [...userKeys.lists(), query] as const,
+  pages: (query: UserListFilter) => [...userKeys.lists(), "pages", query] as const,
   details: () => [...userKeys.all, "detail"] as const,
   detail: (id: string) => [...userKeys.details(), id] as const,
   deletePreview: (id: string) => [...userKeys.all, "delete-preview", id] as const,
@@ -37,11 +41,22 @@ export const userKeys = {
 };
 
 export const userQueries = {
+  /** The list screen: one backend page at a time, added as one scrolls. */
+  pages: (query: UserListFilter) =>
+    infiniteQueryOptions({
+      queryKey: userKeys.pages(query),
+      queryFn: ({ pageParam }) => listUsers(browserApi, { ...query, page: pageParam }),
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+      select: selectRows,
+      placeholderData: keepPreviousData,
+    }),
+  /** One page only: the searchable pickers. */
   list: (query: UserListQuery) =>
     queryOptions({
       queryKey: userKeys.list(query),
       queryFn: () => listUsers(browserApi, query),
-      placeholderData: keepPreviousData, // keep the rows while the next page loads
+      placeholderData: keepPreviousData, // keep the options while the next search loads
     }),
   /** One user with its version: read when a dialog opens, so a write sends a fresh ETag. */
   detail: (id: string) =>
@@ -65,6 +80,8 @@ export const userQueries = {
   me: () => queryOptions({ queryKey: userKeys.me(), queryFn: () => getMyProfile(browserApi) }),
 };
 
+export const useUserPages = (query: UserListFilter) => useInfiniteQuery(userQueries.pages(query));
+/** One page, for pickers. */
 export const useUserList = (query: UserListQuery) => useQuery(userQueries.list(query));
 export const useRoles = () => useQuery(userQueries.roles());
 export const useMyProfile = () => useQuery(userQueries.me());

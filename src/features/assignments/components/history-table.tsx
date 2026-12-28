@@ -10,15 +10,17 @@ import { Label } from "@/components/ui/label";
 import { useTaskTypes, type TaskTypeInfo } from "@/features/activities";
 import { FREQUENCY_LABELS } from "../constants";
 import type { Frequency, HistoryItem } from "../types";
-import { answerText, personName } from "../utils";
+import { answerText, durationText, personName } from "../utils";
 
 const frequencyLabel = (f: string) => FREQUENCY_LABELS[f as Frequency] ?? f;
 
 const answerFor = (item: HistoryItem, types: TaskTypeInfo[] | undefined) =>
-  answerText(
-    item,
-    types?.find((t) => t.type === item.task.type),
-  );
+  item.task.type === "DURATION"
+    ? durationText(item.response_value)
+    : answerText(
+        item,
+        types?.find((t) => t.type === item.task.type),
+      );
 
 /**
  * Completed Todos (contract §4–5): Date, User, Task, Frequency, Answer, Completed. History, the

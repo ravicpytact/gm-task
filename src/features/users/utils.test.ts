@@ -3,7 +3,6 @@ import { toUserListQuery } from "./utils";
 
 describe("toUserListQuery", () => {
   const base = {
-    page: 1,
     search: "",
     status: null,
     role: null,
@@ -13,7 +12,6 @@ describe("toUserListQuery", () => {
 
   it("sends only the filters that are set", () => {
     expect(toUserListQuery(base)).toEqual({
-      page: 1,
       page_size: 20,
       sort_by: "first_name",
       sort_order: "asc",

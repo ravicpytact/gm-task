@@ -45,8 +45,8 @@ type DataTableProps<T extends RowData> = {
   refreshing?: boolean;
 };
 
-// No table features: searching, sorting and paging are done by the backend and live in the URL
-// (FE-DATA-004), so the table only lays rows out.
+// No table features: searching and sorting are done by the backend and live in the URL
+// (FE-DATA-004), and its pages are added as one scrolls (LoadMore), so the table only lays rows out.
 const features = tableFeatures({});
 
 /**

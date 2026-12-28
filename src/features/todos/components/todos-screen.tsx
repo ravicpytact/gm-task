@@ -32,7 +32,7 @@ export function TodosScreen() {
             label={dateText}
             date={date}
             // Today is the default: no date in the URL.
-            onSelectDay={(day) => void setParams({ date: day === today ? null : day, page: 1 })}
+            onSelectDay={(day) => void setParams({ date: day === today ? null : day })}
           />
           {/* Beside the pill on its outer side, so the pill (and its popup) never moves: right of it
               on phones, where the pill is on the left; left of it on wider screens. */}
@@ -41,7 +41,7 @@ export function TodosScreen() {
               variant="ghost"
               size="sm"
               className="sm:order-first"
-              onClick={() => void setParams({ date: null, page: 1 })}
+              onClick={() => void setParams({ date: null })}
             >
               Back to today
             </Button>
@@ -52,7 +52,7 @@ export function TodosScreen() {
       <FrequencyKpis
         summary={summary.data}
         selected={params.frequency}
-        onSelect={(frequency) => void setParams({ frequency, page: 1 })}
+        onSelect={(frequency) => void setParams({ frequency })}
       />
 
       <TodoList date={date} />

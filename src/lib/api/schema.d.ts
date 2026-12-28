@@ -506,8 +506,8 @@ export interface paths {
     get: operations["list_assignments_v1_assignments_get"];
     put?: never;
     /**
-     * Purpose of this API is to assign a task to users
-     * @description Admin only (assignments.assignment.create). Send `user_ids` or `all_users=true` (every ACTIVE user now). Users who already have the task are skipped and listed. Start date defaults to today and must be today or later; weekdays are required for WEEKLY. If due today, today's Todo is created now.
+     * Purpose of this API is to assign one or several tasks to users
+     * @description Admin only (assignments.assignment.create). Send `task_id` (one task) or `task_ids` (1-20 tasks, any mix of types), and `user_ids` or `all_users=true` (every ACTIVE user now). All tasks get the same schedule. With `task_ids`, tasks x users may be at most 1000. A user who already has a task is skipped for that task and listed. All or nothing: on an error, nothing is assigned. Start date defaults to today and must be today or later; weekdays are required for WEEKLY. If due today, today's Todo is created now.
      */
     post: operations["assign_task_v1_assignments_post"];
     delete?: never;
@@ -530,6 +530,46 @@ export interface paths {
      * @description Admin only (assignments.assignment.copy). Copies the source's active assignments (active tasks, not past their end date) with the same frequency, weekdays, start and end dates. Tasks a target already has are skipped. `dry_run=true` returns the preview without changing anything.
      */
     post: operations["copy_assignments_v1_assignments_copy_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/assignments/available-users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Purpose of this API is to list the users the chosen tasks can be assigned to
+     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name.
+     */
+    get: operations["available_users_v1_assignments_available_users_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/assignments/available-tasks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Purpose of this API is to list the tasks that can be assigned to the chosen users
+     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name.
+     */
+    get: operations["available_tasks_v1_assignments_available_tasks_get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -893,6 +933,11 @@ export interface components {
        * Format: uuid
        */
       user_id: string;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
       /** Next Due Dates */
       next_due_dates: string[];
     };
@@ -914,19 +959,31 @@ export interface components {
       first_name: string;
       /** Last Name */
       last_name: string;
-      /** Reason */
-      reason: string;
-    };
-    /**
-     * AssignmentCreate
-     * @description POST /v1/assignments — one task to one, several or all ACTIVE users (ASG-R1–R6).
-     */
-    AssignmentCreate: {
       /**
        * Task Id
        * Format: uuid
        */
       task_id: string;
+      /** Task Name */
+      task_name: string;
+      /** Reason */
+      reason: string;
+    };
+    /**
+     * AssignmentCreate
+     * @description POST /v1/assignments — one or several tasks to one, several or all ACTIVE users (ASG-R1–R6, R38).
+     */
+    AssignmentCreate: {
+      /**
+       * Task Id
+       * @description One task. Send either task_id or task_ids
+       */
+      task_id?: string | null;
+      /**
+       * Task Ids
+       * @description Several tasks. Send either task_id or task_ids
+       */
+      task_ids?: string[] | null;
       /** User Ids */
       user_ids?: string[] | null;
       /**
@@ -1502,6 +1559,40 @@ export interface components {
       /** Prev Page */
       prev_page?: string | null;
     };
+    /** PaginatedResponse[AssignmentTaskRead] */
+    PaginatedResponse_AssignmentTaskRead_: {
+      /** Items */
+      items: components["schemas"]["AssignmentTaskRead"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total Pages */
+      total_pages: number;
+      /** Next Page */
+      next_page?: string | null;
+      /** Prev Page */
+      prev_page?: string | null;
+    };
+    /** PaginatedResponse[AssignmentUserRead] */
+    PaginatedResponse_AssignmentUserRead_: {
+      /** Items */
+      items: components["schemas"]["AssignmentUserRead"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Total Pages */
+      total_pages: number;
+      /** Next Page */
+      next_page?: string | null;
+      /** Prev Page */
+      prev_page?: string | null;
+    };
     /** PaginatedResponse[HistoryItemRead] */
     PaginatedResponse_HistoryItemRead_: {
       /** Items */
@@ -1856,6 +1947,20 @@ export interface components {
       message: string;
       error?: components["schemas"]["ErrorInfo"] | null;
     };
+    /** StandardResponse[PaginatedResponse[AssignmentTaskRead]] */
+    StandardResponse_PaginatedResponse_AssignmentTaskRead__: {
+      data?: components["schemas"]["PaginatedResponse_AssignmentTaskRead_"] | null;
+      /** Message */
+      message: string;
+      error?: components["schemas"]["ErrorInfo"] | null;
+    };
+    /** StandardResponse[PaginatedResponse[AssignmentUserRead]] */
+    StandardResponse_PaginatedResponse_AssignmentUserRead__: {
+      data?: components["schemas"]["PaginatedResponse_AssignmentUserRead_"] | null;
+      /** Message */
+      message: string;
+      error?: components["schemas"]["ErrorInfo"] | null;
+    };
     /** StandardResponse[PaginatedResponse[HistoryItemRead]] */
     StandardResponse_PaginatedResponse_HistoryItemRead__: {
       data?: components["schemas"]["PaginatedResponse_HistoryItemRead_"] | null;
@@ -2014,7 +2119,7 @@ export interface components {
        * Type
        * @enum {string}
        */
-      type: "TIME" | "YES_NO" | "FOOD" | "NUMBER";
+      type: "TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT";
     };
     /** TaskDeletePreviewRead */
     TaskDeletePreviewRead: {
@@ -2084,6 +2189,10 @@ export interface components {
       options: components["schemas"]["TaskTypeOption"][];
       /** Accepts Time */
       accepts_time: boolean;
+      /** Accepts Duration */
+      accepts_duration: boolean;
+      /** Accepts Count */
+      accepts_count: boolean;
       /** Has Other */
       has_other: boolean;
       /** Other Min */
@@ -3048,7 +3157,7 @@ export interface operations {
         page?: number;
         page_size?: number;
         search?: string | null;
-        type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER") | null;
+        type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
         status?: ("ACTIVE" | "INACTIVE") | null;
         sort_by?: "name" | "updated_at";
         sort_order?: "asc" | "desc";
@@ -3332,6 +3441,82 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StandardResponse_CopyResultRead_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  available_users_v1_assignments_available_users_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+        task_ids?: string | null;
+        search?: string | null;
+      };
+      header?: {
+        "If-Match"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AssignmentUserRead__"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  available_tasks_v1_assignments_available_tasks_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+        user_ids?: string | null;
+        all_users?: boolean;
+        type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
+        search?: string | null;
+      };
+      header?: {
+        "If-Match"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AssignmentTaskRead__"];
         };
       };
       /** @description Validation Error */

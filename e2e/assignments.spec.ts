@@ -53,16 +53,23 @@ async function pick(
   await page.getByRole("option", { name: option }).first().click();
 }
 
+/** Closes an open multi-select with its own Done (the dialogs' results have a Done too). */
+async function closeList(page: Page) {
+  const list = page.getByRole("dialog").filter({ has: page.getByPlaceholder(/^Search/) });
+  await list.getByRole("button", { name: "Done" }).click();
+  await expect(list).toBeHidden();
+}
+
 test.describe("task assignments, as Admin", () => {
   useSavedSession();
 
-  let taskId: string | null = null;
+  let taskIds: string[] = [];
   test.afterEach(async ({ request, baseURL }) => {
-    if (taskId) await deleteTask(request, baseURL!, taskId);
-    taskId = null;
+    for (const id of taskIds) await deleteTask(request, baseURL!, id);
+    taskIds = [];
   });
 
-  test("assign, skip a duplicate, change frequency and end date, and de-assign", async ({
+  test("assign one and several tasks, skip a duplicate, change frequency and end date, and de-assign", async ({
     page,
     request,
     baseURL,
@@ -72,7 +79,7 @@ test.describe("task assignments, as Admin", () => {
       baseURL!,
       `${PREFIX} ${info.project.name} ${Date.now()}`,
     );
-    taskId = task.id;
+    taskIds.push(task.id);
     const me: Me = (await (await request.get("/api/backend/v1/me")).json()).data;
     const myName = `${me.first_name} ${me.last_name}`;
 
@@ -84,24 +91,28 @@ test.describe("task assignments, as Admin", () => {
     await page.getByRole("button", { name: "Assign task" }).first().click();
     const assign = page.getByRole("dialog", { name: "Assign task" });
     await assign.getByRole("button", { name: "Assign", exact: true }).click();
-    await expect(assign.getByRole("alert").filter({ hasText: "Choose a task" })).toBeVisible();
+    await expect(
+      assign.getByRole("alert").filter({ hasText: "Choose at least one task" }),
+    ).toBeVisible();
     await expect(
       assign.getByRole("alert").filter({ hasText: "Choose at least one user" }),
     ).toBeVisible();
-    await pick(assign, page, "Task", task.name, task.name);
+    await pick(assign, page, "Tasks", task.name, task.name);
+    await closeList(page); // the list, not the dialog
+    await expect(assign.getByRole("button", { name: `Remove ${task.name}` })).toBeVisible();
     await pick(assign, page, "Users", me.email, new RegExp(myName));
-    await page.keyboard.press("Escape"); // closes the multi-select list, not the dialog
+    await closeList(page);
     await expect(assign.getByRole("button", { name: `Remove ${myName}` })).toBeVisible();
     await assign.getByRole("combobox", { name: "Frequency" }).click();
     await page.getByRole("option", { name: "Weekly" }).click();
-    await assign.getByRole("button", { name: "Assign", exact: true }).click();
+    await assign.getByRole("button", { name: "Assign 1 task to 1 user", exact: true }).click();
     await expect(
       assign.getByRole("alert").filter({ hasText: "Choose at least one day" }),
     ).toBeVisible();
     await assign.getByRole("button", { name: "Mon" }).click();
     await assign.getByRole("button", { name: "Thu" }).click();
     await expect(assign.getByText(/^Next: (Mon|Thu) \d\d \w{3}, /)).toBeVisible();
-    await assign.getByRole("button", { name: "Assign", exact: true }).click();
+    await assign.getByRole("button", { name: "Assign 1 task to 1 user", exact: true }).click();
     await expect(assign.getByText("Assigned to 1 user.")).toBeVisible();
     await assign.getByRole("button", { name: "Done" }).click();
 
@@ -111,19 +122,29 @@ test.describe("task assignments, as Admin", () => {
     await expect(visible(page, "Weekly (Mon, Thu)").first()).toBeVisible();
     await expect(visible(page, myName).first()).toBeVisible();
 
-    // The same task again: skipped, not doubled (ASG-R3).
+    // The same task again: this user is no longer offered for it, nor it for this user.
+    const other = await createTask(request, baseURL!, `${task.name} other`);
+    taskIds.push(other.id);
     await page.getByRole("button", { name: "Assign task" }).first().click();
-    await pick(assign, page, "Task", task.name, task.name);
+    await pick(assign, page, "Tasks", task.name, new RegExp(`^${task.name}(?! other)`));
+    await closeList(page);
+    await assign.getByRole("combobox", { name: "Users" }).click();
+    await page.getByPlaceholder(/^Search/).fill(me.email);
+    await expect(page.getByText("No one found who still needs this task.")).toBeVisible();
+    await closeList(page);
+
+    // With a second task they still need, both are sent: the first is skipped, not doubled (ASG-R3).
+    await pick(assign, page, "Tasks", other.name, new RegExp(`^${other.name}`));
+    await closeList(page);
     await pick(assign, page, "Users", me.email, new RegExp(myName));
-    await page.keyboard.press("Escape");
+    await closeList(page);
     await assign.getByRole("combobox", { name: "Frequency" }).click();
     await page.getByRole("option", { name: "Daily" }).click();
-    await assign.getByRole("button", { name: "Assign", exact: true }).click();
+    await assign.getByRole("button", { name: "Assign 2 tasks to 1 user", exact: true }).click();
     await expect(
-      assign.getByText(
-        `No one was assigned. Skipped 1 who already has this task: ${me.first_name}.`,
-      ),
+      assign.getByText("Made 1 new assignment. Skipped 1 already assigned:"),
     ).toBeVisible();
+    await expect(assign.getByRole("listitem")).toHaveText(`${task.name}: ${myName}`);
     await assign.getByRole("button", { name: "Done" }).click();
 
     const actions = page.getByRole("button", { name: `Actions for ${task.name} — ${myName}` });
@@ -173,7 +194,7 @@ test.describe("task assignments, as Admin", () => {
       baseURL!,
       `${PREFIX} ${info.project.name} ${Date.now()}`,
     );
-    taskId = task.id;
+    taskIds.push(task.id);
     const me: Me = (await (await request.get("/api/backend/v1/me")).json()).data;
     const myName = `${me.first_name} ${me.last_name}`;
     const assigned = await request.post("/api/backend/v1/assignments", {
@@ -203,7 +224,7 @@ test.describe("task assignments, as Admin", () => {
       return;
     }
     await others.first().click();
-    await page.keyboard.press("Escape");
+    await closeList(page);
     await copy.getByRole("button", { name: "Preview" }).click();
     await expect(copy.getByRole("cell", { name: task.name })).toBeVisible();
     await expect(copy).toContainText(

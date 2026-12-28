@@ -16,9 +16,9 @@ export async function prefetchUserList(
   const query = toUserListQuery(loadUserListParams(searchParams));
   const api = await getServerApi();
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery({
-    ...userQueries.list(query),
-    queryFn: () => listUsers(api, query),
+  await queryClient.prefetchInfiniteQuery({
+    ...userQueries.pages(query),
+    queryFn: ({ pageParam }) => listUsers(api, { ...query, page: pageParam }),
   });
   return queryClient;
 }

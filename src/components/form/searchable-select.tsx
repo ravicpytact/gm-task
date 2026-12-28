@@ -31,6 +31,11 @@ type CommonProps = {
   "aria-describedby"?: string;
   "aria-label"?: string;
   disabled?: boolean;
+  /**
+   * Set this inside a Dialog. The list opens outside the dialog's element, and the dialog's scroll
+   * lock cancels the mouse wheel there; a modal list takes the lock over, so it scrolls.
+   */
+  modal?: boolean;
   /** Labels for values chosen before this mount (e.g. a filter read from the URL). */
   knownLabels?: Record<string, string> | undefined;
 };
@@ -106,7 +111,7 @@ export function SearchableSelect(props: SingleSelectProps | MultiSelectProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={setOpen} modal={props.modal ?? false}>
         <PopoverTrigger asChild>
           <Button
             id={props.id}
@@ -126,7 +131,10 @@ export function SearchableSelect(props: SingleSelectProps | MultiSelectProps) {
             <ChevronsUpDown className="opacity-50" aria-hidden />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
+        <PopoverContent
+          className="w-(--radix-popover-trigger-width) min-w-64 gap-0 p-0"
+          align="start"
+        >
           <Command shouldFilter={false}>
             <CommandInput
               value={search}
@@ -165,6 +173,14 @@ export function SearchableSelect(props: SingleSelectProps | MultiSelectProps) {
               </CommandGroup>
             </CommandList>
           </Command>
+          {/* Outside Command, which takes Enter for the highlighted option. */}
+          {props.multiple ? (
+            <div className="border-t p-2">
+              <Button type="button" size="sm" className="w-full" onClick={() => setOpen(false)}>
+                Done
+              </Button>
+            </div>
+          ) : null}
         </PopoverContent>
       </Popover>
 

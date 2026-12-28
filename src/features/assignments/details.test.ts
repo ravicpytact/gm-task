@@ -23,14 +23,12 @@ const params = (changes: Partial<DetailParams> = {}): DetailParams => ({
   to: null,
   user: null,
   task: null,
-  page: 1,
   ...changes,
 });
 
 describe("the Assignments tab", () => {
   it("lists one person's assignments by task name", () => {
     expect(toDetailAssignmentQuery(params(), { kind: "user", userId: "u1" })).toEqual({
-      page: 1,
       page_size: 20,
       status: "ACTIVE",
       frequency: undefined,
@@ -42,14 +40,13 @@ describe("the Assignments tab", () => {
   });
 
   it("lists one task's people by name, with the chosen filters", () => {
-    const query = toDetailAssignmentQuery(params({ status: "ALL", frequency: "WEEKLY", page: 3 }), {
+    const query = toDetailAssignmentQuery(params({ status: "ALL", frequency: "WEEKLY" }), {
       kind: "task",
       taskId: "t1",
     });
     expect(query).toMatchObject({
       status: "ALL",
       frequency: "WEEKLY",
-      page: 3,
       task_id: "t1",
       user_id: undefined,
       sort_by: "user_name",
@@ -65,7 +62,6 @@ describe("the History tab", () => {
       frequency: undefined,
       user_id: "u1",
       task_id: undefined,
-      page: 1,
       page_size: 20,
     });
   });
@@ -87,19 +83,17 @@ describe("the History tab", () => {
 
 describe("My tasks", () => {
   it("asks for the chosen status (Active by default in the URL)", () => {
-    expect(toMyAssignmentListQuery({ status: "ACTIVE", page: 2 })).toEqual({
+    expect(toMyAssignmentListQuery({ status: "ACTIVE" })).toEqual({
       status: "ACTIVE",
-      page: 2,
       page_size: 20,
     });
   });
 
   it("My Task Detail's history is this task's, this week by default", () => {
-    expect(toMyTaskHistoryQuery({ from: null, to: null, page: 1 }, "t1", TODAY)).toEqual({
+    expect(toMyTaskHistoryQuery({ from: null, to: null }, "t1", TODAY)).toEqual({
       date_from: WEEK.from,
       date_to: WEEK.to,
       task_id: "t1",
-      page: 1,
       page_size: 20,
     });
   });
