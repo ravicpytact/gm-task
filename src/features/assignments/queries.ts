@@ -16,6 +16,7 @@ import {
   answerTodo,
   assignTasks,
   copyAssignments,
+  getActiveCounts,
   getAssignment,
   getMyAssignment,
   getPendingCounts,
@@ -33,6 +34,7 @@ import {
   updateAssignment,
 } from "./api";
 import type {
+  ActiveCounts,
   AllHistoryFilter,
   AssignmentCreate,
   AssignmentListFilter,
@@ -56,6 +58,7 @@ export const assignmentKeys = {
   details: () => [...assignmentKeys.all, "detail"] as const,
   detail: (id: string) => [...assignmentKeys.details(), id] as const,
   dueDates: (query: DueDatesQuery) => [...assignmentKeys.all, "due-dates", query] as const,
+  activeCounts: () => [...assignmentKeys.all, "active-counts"] as const,
   /** What the Assign Task form can still offer; stale as soon as anything is assigned. */
   availableUsers: (query: AvailableUsersQuery) =>
     [...assignmentKeys.all, "available-users", query] as const,
@@ -65,6 +68,9 @@ export const assignmentKeys = {
   mine: (query: MyAssignmentListFilter) => [...assignmentKeys.all, "mine", query] as const,
   myDetail: (id: string) => [...assignmentKeys.all, "mine-detail", id] as const,
 };
+
+const toCountsByUser = (counts: ActiveCounts) =>
+  new Map(counts.items.map((c) => [c.user_id, c.active_assignments]));
 
 /** The same choices apart from the words searched for. */
 const sameExceptSearch = (a: { search?: string | null }, b: { search?: string | null }) =>
@@ -96,6 +102,13 @@ export const assignmentQueries = {
       getNextPageParam: nextPage,
       select: selectRows,
       placeholderData: keepPreviousData,
+    }),
+  /** The Tasks column of the User List: user id → number of active assignments. */
+  activeCounts: () =>
+    queryOptions({
+      queryKey: assignmentKeys.activeCounts(),
+      queryFn: () => getActiveCounts(browserApi),
+      select: toCountsByUser,
     }),
   /** One page only: the Copy dialog's source. */
   list: (query: AssignmentListQuery) =>
@@ -136,6 +149,8 @@ export const assignmentQueries = {
 
 export const useAssignmentPages = (query: AssignmentListFilter) =>
   useInfiniteQuery(assignmentQueries.pages(query));
+export const useActiveCounts = (enabled = true) =>
+  useQuery({ ...assignmentQueries.activeCounts(), enabled });
 /** One page, for the Copy dialog. */
 export const useAssignmentList = (query: AssignmentListQuery) =>
   useQuery(assignmentQueries.list(query));

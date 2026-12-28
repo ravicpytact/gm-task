@@ -5,6 +5,7 @@ import {
   copySchema,
   endDateSchema,
   frequencySchema,
+  startDateSchema,
 } from "./schemas";
 import {
   assignButtonText,
@@ -212,11 +213,12 @@ describe("assigning several tasks (contract §7)", () => {
     expect(noUsersText({ task_ids: "a" })).toBe("Everyone already has this task.");
     expect(noUsersText({ task_ids: "a,b" })).toBe("Everyone already has these tasks.");
     expect(noUsersText({ task_ids: "a,b", search: "x" })).toBe(
-      "No one found who still needs these tasks.",
+      "No active users found.", // a search also shows those who already have them
     );
     expect(noTasksText({ type: "FOOD" })).toBe("No active tasks found.");
     expect(noTasksText({ user_ids: "a" })).toBe("This user already has every active task.");
     expect(noTasksText({ all_users: true })).toBe("These users already have every active task.");
+    expect(noTasksText({ user_ids: "a", search: "x" })).toBe("No active tasks found.");
     expect(noTasksText({ user_ids: "a", type: "FOOD" })).toBe(
       "No matching task that this user still needs.",
     );
@@ -234,6 +236,18 @@ describe("assigning several tasks (contract §7)", () => {
 const TODAY = "2026-10-03";
 const issues = (result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.success ? [] : (result.error?.issues ?? []).map((i) => i.path.join("."));
+
+describe("startDateSchema (contract §8b)", () => {
+  const check = (start_date: string, end: string | null = null) =>
+    startDateSchema(TODAY, end).safeParse({ start_date }).error?.issues[0]?.message;
+  it("takes today or later, up to the end date", () => {
+    expect(check(TODAY)).toBeUndefined();
+    expect(check("2026-10-10", "2026-10-10")).toBeUndefined();
+    expect(check("2026-10-02")).toBe("Today or later");
+    expect(check("2026-10-11", "2026-10-10")).toBe("On or before the end date");
+    expect(check("")).toBe("Choose a start date");
+  });
+});
 
 describe("assignSchema (contract §7)", () => {
   const valid = {

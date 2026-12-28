@@ -24,6 +24,9 @@ export const getAssignment = (api: ApiClient, assignmentId: string) =>
     }),
   );
 
+/** How many active assignments each user has; every user, 0 included. */
+export const getActiveCounts = (api: ApiClient) => unwrap(api.GET("/v1/assignments/active-counts"));
+
 /** Active users missing at least one of the tasks; without tasks, every active user. */
 export const listAvailableUsers = (api: ApiClient, query: AvailableUsersQuery) =>
   unwrap(api.GET("/v1/assignments/available-users", { params: { query } }));

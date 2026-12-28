@@ -1,6 +1,12 @@
 import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 import { parseAsIsoDay } from "@/lib/format";
-import type { AssignmentSortField, AssignmentStatusFilter, Frequency, Weekday } from "./types";
+import type {
+  AnswerType,
+  AssignmentSortField,
+  AssignmentStatusFilter,
+  Frequency,
+  Weekday,
+} from "./types";
 
 /** Permission codes this feature checks (docs/04-design/acm). The backend enforces them. */
 export const ASSIGNMENT_PERMISSIONS = {
@@ -105,6 +111,20 @@ export const todoListParsers = {
 
 export const HISTORY_PAGE_SIZE = 20;
 
+export const ANSWER_TYPES: AnswerType[] = ["TIME", "YES_NO", "FOOD", "NUMBER", "DURATION", "COUNT"];
+/** The answers a Yes-No history can be filtered by. */
+export const YES_NO_ANSWERS = ["YES", "NO"] as const;
+export const YES_NO_LABELS: Record<(typeof YES_NO_ANSWERS)[number], string> = {
+  YES: "Yes",
+  NO: "No",
+};
+
+/** Every history view: the type answered for and, for Yes-No, the answer (contract §4). */
+export const historyAnswerParsers = {
+  type: parseAsStringLiteral(ANSWER_TYPES),
+  answer: parseAsStringLiteral(YES_NO_ANSWERS),
+};
+
 /** History (contract §4–5). No range means the current week (the backend's default too). */
 export const historyParsers = {
   from: parseAsIsoDay,
@@ -113,6 +133,7 @@ export const historyParsers = {
   user: parseAsString,
   task: parseAsString,
   frequency: parseAsStringLiteral(FREQUENCIES),
+  ...historyAnswerParsers,
 };
 
 export const TODO_MESSAGES = {
@@ -145,6 +166,7 @@ export const detailParsers = {
   to: parseAsIsoDay,
   user: parseAsString,
   task: parseAsString,
+  ...historyAnswerParsers,
 };
 
 export const MY_TASKS_PAGE_SIZE = 20;
@@ -158,4 +180,5 @@ export const myTasksParsers = {
 export const myTaskHistoryParsers = {
   from: parseAsIsoDay,
   to: parseAsIsoDay,
+  ...historyAnswerParsers,
 };

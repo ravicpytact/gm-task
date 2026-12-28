@@ -8,6 +8,7 @@ export { PendingCalendar } from "./components/pending-calendar";
 export { TaskDetailScreen } from "./components/task-detail-screen";
 export { TodoList } from "./components/todo-list";
 export { UserDetailScreen } from "./components/user-detail-screen";
+export { UsersScreen } from "./components/users-screen";
 export { FREQUENCIES, FREQUENCY_LABELS, HISTORY_PERMISSIONS, todoListParsers } from "./constants";
 export { assignmentKeys, todoKeys, useTodoSummary } from "./queries";
 export type { Assignment, Todo } from "./types";

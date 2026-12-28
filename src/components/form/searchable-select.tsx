@@ -15,7 +15,13 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-export type SelectOption = { value: string; label: string; hint?: string | undefined };
+export type SelectOption = {
+  value: string;
+  label: string;
+  hint?: string | undefined;
+  /** Why this option can't be chosen ("Already assigned"): shown greyed out with these words. */
+  unavailable?: string | undefined;
+};
 
 type CommonProps = {
   id?: string;
@@ -159,6 +165,8 @@ export function SearchableSelect(props: SingleSelectProps | MultiSelectProps) {
                   <CommandItem
                     key={option.value}
                     value={option.value}
+                    // One already chosen can still be taken out.
+                    disabled={Boolean(option.unavailable) && !isSelected(option.value)}
                     onSelect={() => choose(option.value)}
                   >
                     <Check className={isSelected(option.value) ? "" : "opacity-0"} aria-hidden />
@@ -168,6 +176,11 @@ export function SearchableSelect(props: SingleSelectProps | MultiSelectProps) {
                         <span className="truncate type-caption">{option.hint}</span>
                       ) : null}
                     </span>
+                    {option.unavailable ? (
+                      <Badge variant="secondary" className="ml-auto">
+                        {option.unavailable}
+                      </Badge>
+                    ) : null}
                   </CommandItem>
                 ))}
               </CommandGroup>

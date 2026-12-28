@@ -21,6 +21,8 @@ export type AvailableTasksQuery = NonNullable<
   Operations["available_tasks_v1_assignments_available_tasks_get"]["parameters"]["query"]
 >;
 
+export type ActiveCounts = Schemas["ActiveCountsRead"];
+
 export type Frequency = AssignmentCreate["frequency"];
 export type Weekday = AssignmentCreate["weekdays"][number];
 export type AssignmentStatusFilter = NonNullable<AssignmentListQuery["status"]>;
@@ -44,6 +46,9 @@ export type MyHistoryQuery = NonNullable<
 export type AllHistoryQuery = NonNullable<
   Operations["all_history_v1_history_get"]["parameters"]["query"]
 >;
+
+/** The answer type a history can be filtered by. */
+export type AnswerType = NonNullable<AllHistoryQuery["type"]>;
 
 // My tasks and My Task Detail (contract §11–12): my own assignments, read-only.
 export type MyAssignment = Schemas["MyAssignmentRead"];

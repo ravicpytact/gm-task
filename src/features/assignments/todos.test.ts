@@ -58,13 +58,23 @@ describe("queries", () => {
   });
   it("defaults history to the current week", () => {
     const query = toHistoryQuery(
-      { from: null, to: null, user: null, task: null, frequency: "DAILY" },
+      {
+        from: null,
+        to: null,
+        user: null,
+        task: null,
+        frequency: "DAILY",
+        type: "YES_NO",
+        answer: "NO",
+      },
       "2026-10-03",
     );
     expect(query).toMatchObject({
       date_from: "2026-09-28",
       date_to: "2026-10-04",
       frequency: "DAILY",
+      type: "YES_NO",
+      answer: "NO",
     });
   });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { formatDate } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import type { User } from "../types";
@@ -11,10 +12,12 @@ export function UserCard({
   user,
   isSelf,
   onAction,
+  taskCount,
 }: {
   user: User;
   isSelf: boolean;
   onAction: (action: UserAction, user: User) => void;
+  taskCount?: ReactNode;
 }) {
   return (
     <Card size="sm">
@@ -30,6 +33,11 @@ export function UserCard({
               {user.role.name} · Added {formatDate(user.created_at)}
             </span>
           </div>
+          {taskCount ? (
+            <div className="flex items-center gap-1.5 text-sm">
+              <span className="text-muted-foreground">Tasks:</span> {taskCount}
+            </div>
+          ) : null}
         </div>
         <UserRowActions user={user} isSelf={isSelf} onAction={onAction} />
       </CardContent>

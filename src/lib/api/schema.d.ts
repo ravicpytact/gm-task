@@ -487,7 +487,7 @@ export interface paths {
     head?: never;
     /**
      * Purpose of this API is to edit, activate or deactivate a task
-     * @description Admin only (activities.task.update). Requires If-Match. Name and description can change (renaming applies to past history too); the type can't (422 FIELD_NOT_EDITABLE). INACTIVE stops new Todos from tomorrow; pending Todos stay answerable. ACTIVE (from INACTIVE) creates today's Todos where due, in the background; missed days are not filled in.
+     * @description Admin only (activities.task.update). Requires If-Match. Name, description and type can change. Renaming applies to past history too. A new type applies from today: today's pending Todos take it in the background; answered Todos and pending ones from past days keep the old type. INACTIVE stops new Todos from tomorrow; pending Todos stay answerable. ACTIVE (from INACTIVE) creates today's Todos where due, in the background; missed days are not filled in.
      */
     patch: operations["update_task_v1_tasks__task_id__patch"];
     trace?: never;
@@ -545,7 +545,7 @@ export interface paths {
     };
     /**
      * Purpose of this API is to list the users the chosen tasks can be assigned to
-     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name.
+     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name. With `search`, `include_assigned=true` adds the matches who already have every task (`already_assigned: true`), last.
      */
     get: operations["available_users_v1_assignments_available_users_get"];
     put?: never;
@@ -565,9 +565,29 @@ export interface paths {
     };
     /**
      * Purpose of this API is to list the tasks that can be assigned to the chosen users
-     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name.
+     * @description Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name. With `search`, `include_assigned=true` adds the matches every one of those users already has (`already_assigned: true`), last.
      */
     get: operations["available_tasks_v1_assignments_available_tasks_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/assignments/active-counts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Purpose of this API is to get how many active assignments each user has
+     * @description Admin only (assignments.assignment.read_all). Every user, with 0 for users without any. Counts what GET /v1/assignments?user_id=… lists by default (ACTIVE). Not paginated.
+     */
+    get: operations["active_counts_v1_assignments_active_counts_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -769,7 +789,7 @@ export interface paths {
     };
     /**
      * Purpose of this API is to list my completed Todos
-     * @description Any logged-in user (assignments.history.read_own). Default range: the current week (Mon-Sun); at most one year. Filter by task and frequency. Newest due date first.
+     * @description Any logged-in user (assignments.history.read_own). Default range: the current week (Mon-Sun); at most one year. Filter by task, frequency and type (the type the answer was given for); with type=YES_NO also by `answer` (YES or NO). Newest due date first.
      */
     get: operations["my_history_v1_me_history_get"];
     put?: never;
@@ -920,6 +940,24 @@ export interface components {
       token: string;
       /** Password */
       password: string;
+    };
+    /** ActiveCountItem */
+    ActiveCountItem: {
+      /**
+       * User Id
+       * Format: uuid
+       */
+      user_id: string;
+      /** Active Assignments */
+      active_assignments: number;
+    };
+    /**
+     * ActiveCountsRead
+     * @description GET /v1/assignments/active-counts: every user, 0 included.
+     */
+    ActiveCountsRead: {
+      /** Items */
+      items: components["schemas"]["ActiveCountItem"][];
     };
     /** AssignCreatedItem */
     AssignCreatedItem: {
@@ -1106,6 +1144,46 @@ export interface components {
       email: string;
       /** Status */
       status: string;
+    };
+    /**
+     * AvailableTaskRead
+     * @description `already_assigned`: every chosen user has it, so there is nobody to assign it to (ASG-R39).
+     */
+    AvailableTaskRead: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Type */
+      type: string;
+      /** Status */
+      status: string;
+      /** Already Assigned */
+      already_assigned: boolean;
+    };
+    /**
+     * AvailableUserRead
+     * @description `already_assigned`: has every chosen task, so there is nothing to assign (ASG-R39).
+     */
+    AvailableUserRead: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** First Name */
+      first_name: string;
+      /** Last Name */
+      last_name: string;
+      /** Email */
+      email: string;
+      /** Status */
+      status: string;
+      /** Already Assigned */
+      already_assigned: boolean;
     };
     /** Body_token_v1_auth_token_post */
     Body_token_v1_auth_token_post: {
@@ -1310,7 +1388,10 @@ export interface components {
       completed_at: string;
       user?: components["schemas"]["HistoryUserRead"] | null;
     };
-    /** HistoryTaskRead */
+    /**
+     * HistoryTaskRead
+     * @description In history, `type` is the type the answer was given for; in GET /v1/me/tasks, the current one.
+     */
     HistoryTaskRead: {
       /**
        * Id
@@ -1559,10 +1640,10 @@ export interface components {
       /** Prev Page */
       prev_page?: string | null;
     };
-    /** PaginatedResponse[AssignmentTaskRead] */
-    PaginatedResponse_AssignmentTaskRead_: {
+    /** PaginatedResponse[AvailableTaskRead] */
+    PaginatedResponse_AvailableTaskRead_: {
       /** Items */
-      items: components["schemas"]["AssignmentTaskRead"][];
+      items: components["schemas"]["AvailableTaskRead"][];
       /** Total */
       total: number;
       /** Page */
@@ -1576,10 +1657,10 @@ export interface components {
       /** Prev Page */
       prev_page?: string | null;
     };
-    /** PaginatedResponse[AssignmentUserRead] */
-    PaginatedResponse_AssignmentUserRead_: {
+    /** PaginatedResponse[AvailableUserRead] */
+    PaginatedResponse_AvailableUserRead_: {
       /** Items */
-      items: components["schemas"]["AssignmentUserRead"][];
+      items: components["schemas"]["AvailableUserRead"][];
       /** Total */
       total: number;
       /** Page */
@@ -1855,6 +1936,13 @@ export interface components {
       message: string;
       error?: components["schemas"]["ErrorInfo"] | null;
     };
+    /** StandardResponse[ActiveCountsRead] */
+    StandardResponse_ActiveCountsRead_: {
+      data?: components["schemas"]["ActiveCountsRead"] | null;
+      /** Message */
+      message: string;
+      error?: components["schemas"]["ErrorInfo"] | null;
+    };
     /** StandardResponse[AssignResultRead] */
     StandardResponse_AssignResultRead_: {
       data?: components["schemas"]["AssignResultRead"] | null;
@@ -1947,16 +2035,16 @@ export interface components {
       message: string;
       error?: components["schemas"]["ErrorInfo"] | null;
     };
-    /** StandardResponse[PaginatedResponse[AssignmentTaskRead]] */
-    StandardResponse_PaginatedResponse_AssignmentTaskRead__: {
-      data?: components["schemas"]["PaginatedResponse_AssignmentTaskRead_"] | null;
+    /** StandardResponse[PaginatedResponse[AvailableTaskRead]] */
+    StandardResponse_PaginatedResponse_AvailableTaskRead__: {
+      data?: components["schemas"]["PaginatedResponse_AvailableTaskRead_"] | null;
       /** Message */
       message: string;
       error?: components["schemas"]["ErrorInfo"] | null;
     };
-    /** StandardResponse[PaginatedResponse[AssignmentUserRead]] */
-    StandardResponse_PaginatedResponse_AssignmentUserRead__: {
-      data?: components["schemas"]["PaginatedResponse_AssignmentUserRead_"] | null;
+    /** StandardResponse[PaginatedResponse[AvailableUserRead]] */
+    StandardResponse_PaginatedResponse_AvailableUserRead__: {
+      data?: components["schemas"]["PaginatedResponse_AvailableUserRead_"] | null;
       /** Message */
       message: string;
       error?: components["schemas"]["ErrorInfo"] | null;
@@ -2200,7 +2288,7 @@ export interface components {
     };
     /**
      * TaskUpdate
-     * @description PATCH /v1/tasks/{task_id}. `type` is accepted only to answer 422 FIELD_NOT_EDITABLE (ACT-R3).
+     * @description PATCH /v1/tasks/{task_id}. A new `type` applies from today; earlier Todos keep theirs (ACT-R3).
      */
     TaskUpdate: {
       /** Name */
@@ -2210,7 +2298,7 @@ export interface components {
       /** Status */
       status?: ("ACTIVE" | "INACTIVE") | null;
       /** Type */
-      type?: string | null;
+      type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
     };
     /**
      * TodoAnswer
@@ -2264,7 +2352,10 @@ export interface components {
        */
       updated_at: string;
     };
-    /** TodoTaskRead */
+    /**
+     * TodoTaskRead
+     * @description `type` is the Todo's own type, which an old Todo keeps when the task's type changes (ACT-R3).
+     */
     TodoTaskRead: {
       /**
        * Id
@@ -3461,6 +3552,7 @@ export interface operations {
         page_size?: number;
         task_ids?: string | null;
         search?: string | null;
+        include_assigned?: boolean;
       };
       header?: {
         "If-Match"?: string | null;
@@ -3477,7 +3569,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AssignmentUserRead__"];
+          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AvailableUserRead__"];
         };
       };
       /** @description Validation Error */
@@ -3500,6 +3592,7 @@ export interface operations {
         all_users?: boolean;
         type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
         search?: string | null;
+        include_assigned?: boolean;
       };
       header?: {
         "If-Match"?: string | null;
@@ -3516,7 +3609,39 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AssignmentTaskRead__"];
+          "application/json": components["schemas"]["StandardResponse_PaginatedResponse_AvailableTaskRead__"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  active_counts_v1_assignments_active_counts_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "If-Match"?: string | null;
+        "If-None-Match"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StandardResponse_ActiveCountsRead_"];
         };
       };
       /** @description Validation Error */
@@ -3913,6 +4038,8 @@ export interface operations {
               | "YEARLY"
             )
           | null;
+        type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
+        answer?: ("YES" | "NO") | null;
       };
       header?: {
         "If-Match"?: string | null;
@@ -3992,6 +4119,8 @@ export interface operations {
               | "YEARLY"
             )
           | null;
+        type?: ("TIME" | "YES_NO" | "FOOD" | "NUMBER" | "DURATION" | "COUNT") | null;
+        answer?: ("YES" | "NO") | null;
         user_id?: string | null;
       };
       header?: {

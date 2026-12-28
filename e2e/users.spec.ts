@@ -29,6 +29,17 @@ test.describe("users, as Admin", () => {
     }
   });
 
+  test("a person's number of tasks opens the tasks it counts", async ({ page }) => {
+    await page.goto("/users");
+    const counts = page.getByRole("button", { name: /active tasks? of/ }).filter({ visible: true });
+    await expect(visible(page, credentials.email).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    test.skip((await counts.count()) === 0, "Nobody has a task");
+    const number = await counts.first().innerText();
+    await counts.first().click();
+    await expect(page.getByRole("dialog")).toContainText(new RegExp(`${number} active tasks?`));
+  });
+
   test("search and filters live in the URL and survive a reload", async ({ page }) => {
     await page.goto("/users");
     await page.getByRole("combobox", { name: "Status" }).click();

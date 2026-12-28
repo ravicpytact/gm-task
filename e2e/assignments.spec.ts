@@ -122,7 +122,7 @@ test.describe("task assignments, as Admin", () => {
     await expect(visible(page, "Weekly (Mon, Thu)").first()).toBeVisible();
     await expect(visible(page, myName).first()).toBeVisible();
 
-    // The same task again: this user is no longer offered for it, nor it for this user.
+    // The same task again: searching for this user shows they have it, not to be chosen.
     const other = await createTask(request, baseURL!, `${task.name} other`);
     taskIds.push(other.id);
     await page.getByRole("button", { name: "Assign task" }).first().click();
@@ -130,7 +130,9 @@ test.describe("task assignments, as Admin", () => {
     await closeList(page);
     await assign.getByRole("combobox", { name: "Users" }).click();
     await page.getByPlaceholder(/^Search/).fill(me.email);
-    await expect(page.getByText("No one found who still needs this task.")).toBeVisible();
+    const taken = page.getByRole("option", { name: new RegExp(myName) });
+    await expect(taken).toContainText("Already assigned");
+    await expect(taken).toHaveAttribute("aria-disabled", "true");
     await closeList(page);
 
     // With a second task they still need, both are sent: the first is skipped, not doubled (ASG-R3).
@@ -160,6 +162,17 @@ test.describe("task assignments, as Admin", () => {
     await frequency.getByRole("button", { name: "Save" }).click();
     await expect(visible(page, "Assignment updated successfully")).toBeVisible();
     await expect(visible(page, "Daily").first()).toBeVisible();
+
+    // Change start date: the schedule stays, only the day it counts from changes.
+    const start = isoDay(2);
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Change start date" }).click();
+    const startDate = page.getByRole("dialog", { name: "Change start date" });
+    await expect(startDate).toContainText("Current schedule: Daily, from");
+    await startDate.getByLabel("New start date").fill(start);
+    await startDate.getByRole("button", { name: "Save" }).click();
+    await expect(startDate).toBeHidden();
+    await expect(visible(page, shown(start)).first()).toBeVisible();
 
     // Change end date: none yet; a date in a month.
     const end = isoDay(30);

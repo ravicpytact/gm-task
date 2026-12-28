@@ -96,6 +96,42 @@ describe("choosing several", () => {
   });
 });
 
+describe("options that can't be chosen", () => {
+  const taken = [options[0]!, { value: "b", label: "Bina", unavailable: "Already assigned" }];
+
+  it("shows why, and ignores a click and Enter", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onChange = vi.fn();
+    render(
+      <SearchableSelect
+        {...common}
+        options={[taken[1]!]}
+        multiple
+        value={[]}
+        onChange={onChange}
+      />,
+    );
+    await user.click(trigger());
+    const option = screen.getByRole("option", { name: /Bina/ });
+    expect(option).toHaveTextContent("Already assigned");
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    await user.click(option);
+    await user.type(screen.getByPlaceholderText("Search"), "{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("can still be taken out when it was already chosen", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchableSelect {...common} options={taken} multiple value={["b"]} onChange={onChange} />,
+    );
+    await user.click(trigger());
+    await user.click(screen.getByRole("option", { name: /Bina/ }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+});
+
 describe("choosing one", () => {
   it("closes on choosing and has no Done", async () => {
     const user = userEvent.setup();

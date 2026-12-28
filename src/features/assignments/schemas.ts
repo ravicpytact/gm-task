@@ -96,6 +96,20 @@ export const frequencySchema = (today: string) =>
   z.object({ frequency, weekdays, start_date: z.string() }).superRefine(scheduleRules(today));
 export type FrequencyValues = z.infer<ReturnType<typeof frequencySchema>>;
 
+/** Change Start Date (contract §8b): the assignment's end date, if any, stays. */
+export const startDateSchema = (today: string, endDate: string | null) =>
+  z.object({ start_date: z.string() }).superRefine((v, ctx) => {
+    const message = !v.start_date
+      ? "Choose a start date"
+      : v.start_date < today
+        ? "Today or later"
+        : endDate && v.start_date > endDate
+          ? "On or before the end date"
+          : null;
+    if (message) ctx.addIssue({ code: "custom", path: ["start_date"], message });
+  });
+export type StartDateValues = z.infer<ReturnType<typeof startDateSchema>>;
+
 export const endDateSchema = (today: string, startDate: string) =>
   z.object({ no_end_date: z.boolean(), end_date: z.string() }).superRefine((v, ctx) => {
     if (v.no_end_date) return;

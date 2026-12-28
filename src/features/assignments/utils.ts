@@ -113,6 +113,7 @@ export function toAvailableUsersQuery(
     page_size: AVAILABLE_PAGE_SIZE,
     task_ids: narrows ? idList(taskIds) : undefined,
     search: search || undefined,
+    include_assigned: true, // a search also shows who has them all, greyed out
   };
 }
 
@@ -131,21 +132,23 @@ export function toAvailableTasksQuery(
     user_ids: !users.all && narrows ? idList(users.ids) : undefined,
     type: type ?? undefined,
     search: search || undefined,
+    include_assigned: true, // a search also shows what they all have, greyed out
   };
 }
 
 /** Why the Users picker offers nobody. */
 export function noUsersText(query: AvailableUsersQuery): string {
-  if (!query.task_ids) return "No active users found.";
-  const tasks = query.task_ids.includes(",") ? "these tasks" : "this task";
-  return query.search ? `No one found who still needs ${tasks}.` : `Everyone already has ${tasks}.`;
+  // A search shows those who already have them too, so nothing found means nobody by that name.
+  if (query.search || !query.task_ids) return "No active users found.";
+  return `Everyone already has ${query.task_ids.includes(",") ? "these tasks" : "this task"}.`;
 }
 
 /** Why the Tasks picker offers nothing. */
 export function noTasksText(query: AvailableTasksQuery): string {
-  if (!query.user_ids && !query.all_users) return "No active tasks found.";
+  // As noUsersText: a search shows the tasks they already have too.
+  if (query.search || (!query.user_ids && !query.all_users)) return "No active tasks found.";
   const several = query.all_users || query.user_ids?.includes(",");
-  if (query.search || query.type) {
+  if (query.type) {
     return `No matching task that ${several ? "these users still need" : "this user still needs"}.`;
   }
   return several
@@ -285,6 +288,15 @@ export function toTodoListQuery(params: TodoListParams): TodoListFilter {
 }
 
 export type HistoryParams = inferParserType<typeof historyParsers>;
+export type HistoryAnswerParams = Pick<HistoryParams, "type" | "answer">;
+
+/** The type and answer filters of a history query. Only Yes-No is filtered by answer. */
+function answerFilters(params: HistoryAnswerParams) {
+  return {
+    type: params.type ?? undefined,
+    answer: params.type === "YES_NO" ? (params.answer ?? undefined) : undefined,
+  };
+}
 
 /** The history query; without a range, the week of `today`. */
 export function toHistoryQuery(params: HistoryParams, today: string): MyHistoryFilter {
@@ -294,6 +306,7 @@ export function toHistoryQuery(params: HistoryParams, today: string): MyHistoryF
     date_to: params.to ?? week.to,
     task_id: params.task ?? undefined,
     frequency: params.frequency ?? undefined,
+    ...answerFilters(params),
     page_size: HISTORY_PAGE_SIZE,
   };
 }
@@ -413,6 +426,19 @@ export function toDetailAssignmentQuery(
   };
 }
 
+/** The pop-up behind a number in the User List: what that number counts. */
+export function toUserTasksQuery(userId: string): AssignmentListFilter {
+  return {
+    page_size: ASSIGNMENTS_PAGE_SIZE,
+    status: "ACTIVE",
+    user_id: userId,
+    sort_by: "task_name",
+    sort_order: "asc",
+  };
+}
+
+export const activeTasksText = (count: number) => plural(count, "active task");
+
 /** The History tab: History (all users) fixed to this person or task; without a range, this week. */
 export function toDetailHistoryQuery(
   params: DetailParams,
@@ -426,6 +452,7 @@ export function toDetailHistoryQuery(
     frequency: params.frequency ?? undefined,
     user_id: scope.kind === "user" ? scope.userId : (params.user ?? undefined),
     task_id: scope.kind === "task" ? scope.taskId : (params.task ?? undefined),
+    ...answerFilters(params),
     page_size: HISTORY_PAGE_SIZE,
   };
 }
@@ -449,6 +476,7 @@ export function toMyTaskHistoryQuery(
     date_from: params.from ?? week.from,
     date_to: params.to ?? week.to,
     task_id: taskId,
+    ...answerFilters(params),
     page_size: HISTORY_PAGE_SIZE,
   };
 }

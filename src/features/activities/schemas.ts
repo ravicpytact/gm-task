@@ -11,7 +11,8 @@ const name = z
   .max(NAME_MAX, `At most ${NAME_MAX} characters`);
 const description = z.string().max(DESCRIPTION_MAX, `At most ${DESCRIPTION_MAX} characters`);
 
-export const createTaskSchema = z.object({
+/** Create and Edit Task. */
+export const taskSchema = z.object({
   name,
   description,
   // Checked against the contract: a type the backend adds or drops fails the type check here.
@@ -29,8 +30,4 @@ export const createTaskSchema = z.object({
     },
   ),
 });
-export type CreateTaskValues = z.infer<typeof createTaskSchema>;
-
-/** The type never changes after creation (ACT-R3), so Edit has only name and description. */
-export const editTaskSchema = z.object({ name, description });
-export type EditTaskValues = z.infer<typeof editTaskSchema>;
+export type TaskValues = z.infer<typeof taskSchema>;

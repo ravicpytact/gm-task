@@ -23,6 +23,8 @@ const params = (changes: Partial<DetailParams> = {}): DetailParams => ({
   to: null,
   user: null,
   task: null,
+  type: null,
+  answer: null,
   ...changes,
 });
 
@@ -81,6 +83,26 @@ describe("the History tab", () => {
   });
 });
 
+describe("history by answer type (contract §4)", () => {
+  const answers = (type: DetailParams["type"], answer: DetailParams["answer"]) => {
+    const mine = toMyTaskHistoryQuery({ from: null, to: null, type, answer }, "t1", TODAY);
+    const all = toDetailHistoryQuery(
+      params({ type, answer }),
+      { kind: "user", userId: "u1" },
+      TODAY,
+    );
+    expect([all.type, all.answer]).toEqual([mine.type, mine.answer]);
+    return [mine.type, mine.answer];
+  };
+  it("filters by type, and by answer only for Yes-No (the backend refuses it otherwise)", () => {
+    expect(answers("FOOD", null)).toEqual(["FOOD", undefined]);
+    expect(answers("YES_NO", "NO")).toEqual(["YES_NO", "NO"]);
+    expect(answers("YES_NO", null)).toEqual(["YES_NO", undefined]);
+    expect(answers("FOOD", "NO")).toEqual(["FOOD", undefined]);
+    expect(answers(null, "YES")).toEqual([undefined, undefined]);
+  });
+});
+
 describe("My tasks", () => {
   it("asks for the chosen status (Active by default in the URL)", () => {
     expect(toMyAssignmentListQuery({ status: "ACTIVE" })).toEqual({
@@ -90,7 +112,9 @@ describe("My tasks", () => {
   });
 
   it("My Task Detail's history is this task's, this week by default", () => {
-    expect(toMyTaskHistoryQuery({ from: null, to: null }, "t1", TODAY)).toEqual({
+    expect(
+      toMyTaskHistoryQuery({ from: null, to: null, type: null, answer: null }, "t1", TODAY),
+    ).toEqual({
       date_from: WEEK.from,
       date_to: WEEK.to,
       task_id: "t1",

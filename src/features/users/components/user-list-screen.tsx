@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toUserMessage } from "@/lib/api";
 import { Can } from "@/lib/auth/client";
 import { formatDateTime } from "@/lib/format";
@@ -27,8 +27,15 @@ import { UserCard } from "./user-card";
 import { UserRowActions } from "./user-row-actions";
 import { UserStatusBadge } from "./user-status-badge";
 
-/** Screen 12 — User List (Admin). */
-export function UserListScreen() {
+/**
+ * Screen 12 — User List (Admin). `taskCount` shows a person's number of active tasks; it comes from
+ * the assignments feature, which knows this one. Keep it stable (useCallback).
+ */
+export function UserListScreen({
+  taskCount,
+}: {
+  taskCount?: ((user: User) => ReactNode) | undefined;
+}) {
   const [params, setParams] = useQueryStates(userListParsers);
   const query = toUserListQuery(params);
   const list = useUserPages(query);
@@ -54,6 +61,7 @@ export function UserListScreen() {
       { id: "email", header: "Email", sortKey: "email", cell: (u) => u.email },
       { id: "role", header: "Role", cell: (u) => u.role.name },
       { id: "status", header: "Status", cell: (u) => <UserStatusBadge status={u.status} /> },
+      ...(taskCount ? [{ id: "tasks", header: "Tasks", cell: taskCount }] : []),
       {
         id: "added",
         header: "Added",
@@ -68,7 +76,7 @@ export function UserListScreen() {
         cell: (u) => <UserRowActions user={u} isSelf={u.id === selfId} onAction={onAction} />,
       },
     ],
-    [selfId, onAction],
+    [selfId, onAction, taskCount],
   );
 
   return (
@@ -131,7 +139,14 @@ export function UserListScreen() {
             rows={list.data.items}
             columns={columns}
             getRowId={(u) => u.id}
-            renderCard={(u) => <UserCard user={u} isSelf={u.id === selfId} onAction={onAction} />}
+            renderCard={(u) => (
+              <UserCard
+                user={u}
+                isSelf={u.id === selfId}
+                onAction={onAction}
+                taskCount={taskCount?.(u)}
+              />
+            )}
             refreshing={isRefreshing(list)}
             sort={{
               by: params.sort,

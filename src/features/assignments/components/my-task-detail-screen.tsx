@@ -25,6 +25,7 @@ import {
   weekRange,
 } from "../utils";
 import { AssignmentStatusBadge } from "./assignment-status-badge";
+import { HistoryAnswerFilters } from "./history-answer-filters";
 import { DateRangeInputs, HistoryTable } from "./history-table";
 
 const MY_TASKS = { label: "My tasks", href: "/my-tasks" };
@@ -92,19 +93,26 @@ function MyTaskHistory({ taskId, today }: { taskId: string; today: string }) {
   const [params, setParams] = useQueryStates(myTaskHistoryParsers);
   const history = useMyHistory(toMyTaskHistoryQuery(params, taskId, today));
   const week = weekRange(today);
-  const filtered = Boolean(params.from || params.to);
+  const filtered = Boolean(params.from || params.to || params.type);
 
   return (
     <section aria-labelledby="my-history" className="flex flex-col gap-4">
       <h2 id="my-history" className="type-section-title">
         My history
       </h2>
-      <DateRangeInputs
-        from={params.from ?? week.from}
-        to={params.to ?? week.to}
-        onFromChange={(from) => void setParams({ from })}
-        onToChange={(to) => void setParams({ to })}
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <DateRangeInputs
+          from={params.from ?? week.from}
+          to={params.to ?? week.to}
+          onFromChange={(from) => void setParams({ from })}
+          onToChange={(to) => void setParams({ to })}
+        />
+        <HistoryAnswerFilters
+          type={params.type}
+          answer={params.answer}
+          onChange={(changes) => void setParams(changes)}
+        />
+      </div>
       {history.isPending ? (
         <TableSkeleton rows={3} />
       ) : history.isError && !history.data ? (
@@ -114,8 +122,11 @@ function MyTaskHistory({ taskId, today }: { taskId: string; today: string }) {
           title="No answers in this period."
           action={
             filtered ? (
-              <Button variant="outline" onClick={() => void setParams({ from: null, to: null })}>
-                Back to this week
+              <Button
+                variant="outline"
+                onClick={() => void setParams({ from: null, to: null, type: null, answer: null })}
+              >
+                Clear filters
               </Button>
             ) : undefined
           }

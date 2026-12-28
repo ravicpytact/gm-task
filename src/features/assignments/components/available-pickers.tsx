@@ -26,6 +26,9 @@ type PickerProps = Omit<MultiSelectProps, FetchedSelectProps | "multiple">;
 /** Choosing several items on one side asks the server about the other side once, not per click. */
 const CHOICE_DEBOUNCE_MS = 300;
 
+/** A search also finds what has nothing left to assign; it can be seen but not chosen. */
+const ALREADY_ASSIGNED = "Already assigned";
+
 /** Compared as text, so a new array with the same ids asks nothing. */
 function useSettledIds(ids: string[]): string[] {
   const settled = useDebouncedValue(ids.join(","), CHOICE_DEBOUNCE_MS);
@@ -67,6 +70,7 @@ export function AvailableTaskPicker({
               value: t.id,
               label: t.name,
               hint: typeLabel(t.type, types),
+              unavailable: t.already_assigned ? ALREADY_ASSIGNED : undefined,
             }))}
             onSearch={setSearch}
             loading={tasks.isFetching}
@@ -98,6 +102,7 @@ export function AvailableUserPicker({ taskIds, ...props }: PickerProps & { taskI
           value: u.id,
           label: personName(u),
           hint: u.email,
+          unavailable: u.already_assigned ? ALREADY_ASSIGNED : undefined,
         }))}
         onSearch={setSearch}
         loading={users.isFetching}

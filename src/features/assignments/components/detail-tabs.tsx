@@ -17,6 +17,8 @@ const CLEARED: DetailChanges = {
   to: null,
   user: null,
   task: null,
+  type: null,
+  answer: null,
 };
 
 /**

@@ -1753,7 +1753,7 @@
           "Tasks"
         ],
         "summary": "Purpose of this API is to edit, activate or deactivate a task",
-        "description": "Admin only (activities.task.update). Requires If-Match. Name and description can change (renaming applies to past history too); the type can't (422 FIELD_NOT_EDITABLE). INACTIVE stops new Todos from tomorrow; pending Todos stay answerable. ACTIVE (from INACTIVE) creates today's Todos where due, in the background; missed days are not filled in.",
+        "description": "Admin only (activities.task.update). Requires If-Match. Name, description and type can change. Renaming applies to past history too. A new type applies from today: today's pending Todos take it in the background; answered Todos and pending ones from past days keep the old type. INACTIVE stops new Todos from tomorrow; pending Todos stay answerable. ACTIVE (from INACTIVE) creates today's Todos where due, in the background; missed days are not filled in.",
         "operationId": "update_task_v1_tasks__task_id__patch",
         "security": [
           {
@@ -2274,7 +2274,7 @@
           "Task Assignments"
         ],
         "summary": "Purpose of this API is to list the users the chosen tasks can be assigned to",
-        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name.",
+        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE users who are missing at least one of `task_ids` (comma-separated, at most 20); without `task_ids`, every ACTIVE user. An assignment past its end date does not count. Search by name or email; sorted by name. With `search`, `include_assigned=true` adds the matches who already have every task (`already_assigned: true`), last.",
         "operationId": "available_users_v1_assignments_available_users_get",
         "security": [
           {
@@ -2339,6 +2339,16 @@
             }
           },
           {
+            "name": "include_assigned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Assigned"
+            }
+          },
+          {
             "name": "If-Match",
             "in": "header",
             "required": false,
@@ -2377,7 +2387,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AssignmentUserRead__"
+                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AvailableUserRead__"
                 }
               }
             }
@@ -2401,7 +2411,7 @@
           "Task Assignments"
         ],
         "summary": "Purpose of this API is to list the tasks that can be assigned to the chosen users",
-        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name.",
+        "description": "Admin only (assignments.assignment.create). Helper for the Assign form. ACTIVE tasks that at least one of `user_ids` (comma-separated, at most 100), or of every ACTIVE user with `all_users=true`, is missing; with neither, every ACTIVE task. Send `user_ids` or `all_users=true`, not both. An assignment past its end date does not count. Filter by type, search by name; sorted by name. With `search`, `include_assigned=true` adds the matches every one of those users already has (`already_assigned: true`), last.",
         "operationId": "available_tasks_v1_assignments_available_tasks_get",
         "security": [
           {
@@ -2500,6 +2510,16 @@
             }
           },
           {
+            "name": "include_assigned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Assigned"
+            }
+          },
+          {
             "name": "If-Match",
             "in": "header",
             "required": false,
@@ -2538,7 +2558,78 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AssignmentTaskRead__"
+                  "$ref": "#/components/schemas/StandardResponse_PaginatedResponse_AvailableTaskRead__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assignments/active-counts": {
+      "get": {
+        "tags": [
+          "Task Assignments"
+        ],
+        "summary": "Purpose of this API is to get how many active assignments each user has",
+        "description": "Admin only (assignments.assignment.read_all). Every user, with 0 for users without any. Counts what GET /v1/assignments?user_id=… lists by default (ACTIVE). Not paginated.",
+        "operationId": "active_counts_v1_assignments_active_counts_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_ActiveCountsRead_"
                 }
               }
             }
@@ -3502,7 +3593,7 @@
           "History"
         ],
         "summary": "Purpose of this API is to list my completed Todos",
-        "description": "Any logged-in user (assignments.history.read_own). Default range: the current week (Mon-Sun); at most one year. Filter by task and frequency. Newest due date first.",
+        "description": "Any logged-in user (assignments.history.read_own). Default range: the current week (Mon-Sun); at most one year. Filter by task, frequency and type (the type the answer was given for); with type=YES_NO also by `answer` (YES or NO). Newest due date first.",
         "operationId": "my_history_v1_me_history_get",
         "security": [
           {
@@ -3607,6 +3698,50 @@
                 }
               ],
               "title": "Frequency"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TIME",
+                    "YES_NO",
+                    "FOOD",
+                    "NUMBER",
+                    "DURATION",
+                    "COUNT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "answer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "YES",
+                    "NO"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Answer"
             }
           },
           {
@@ -3816,6 +3951,50 @@
                 }
               ],
               "title": "Frequency"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TIME",
+                    "YES_NO",
+                    "FOOD",
+                    "NUMBER",
+                    "DURATION",
+                    "COUNT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "answer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "YES",
+                    "NO"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Answer"
             }
           },
           {
@@ -4368,6 +4547,42 @@
         ],
         "title": "AcceptInvitationRequest"
       },
+      "ActiveCountItem": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "active_assignments": {
+            "type": "integer",
+            "title": "Active Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "active_assignments"
+        ],
+        "title": "ActiveCountItem"
+      },
+      "ActiveCountsRead": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveCountItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ActiveCountsRead",
+        "description": "GET /v1/assignments/active-counts: every user, 0 included."
+      },
       "AssignCreatedItem": {
         "properties": {
           "assignment_id": {
@@ -4871,6 +5086,81 @@
         ],
         "title": "AssignmentUserRead"
       },
+      "AvailableTaskRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "already_assigned": {
+            "type": "boolean",
+            "title": "Already Assigned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "status",
+          "already_assigned"
+        ],
+        "title": "AvailableTaskRead",
+        "description": "`already_assigned`: every chosen user has it, so there is nobody to assign it to (ASG-R39)."
+      },
+      "AvailableUserRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "already_assigned": {
+            "type": "boolean",
+            "title": "Already Assigned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "email",
+          "status",
+          "already_assigned"
+        ],
+        "title": "AvailableUserRead",
+        "description": "`already_assigned`: has every chosen task, so there is nothing to assign (ASG-R39)."
+      },
       "Body_token_v1_auth_token_post": {
         "properties": {
           "username": {
@@ -5361,7 +5651,8 @@
           "name",
           "type"
         ],
-        "title": "HistoryTaskRead"
+        "title": "HistoryTaskRead",
+        "description": "In history, `type` is the type the answer was given for; in GET /v1/me/tasks, the current one."
       },
       "HistoryUserRead": {
         "properties": {
@@ -5950,11 +6241,11 @@
         ],
         "title": "PaginatedResponse[AssignmentRead]"
       },
-      "PaginatedResponse_AssignmentTaskRead_": {
+      "PaginatedResponse_AvailableTaskRead_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/AssignmentTaskRead"
+              "$ref": "#/components/schemas/AvailableTaskRead"
             },
             "type": "array",
             "title": "Items"
@@ -6006,13 +6297,13 @@
           "page_size",
           "total_pages"
         ],
-        "title": "PaginatedResponse[AssignmentTaskRead]"
+        "title": "PaginatedResponse[AvailableTaskRead]"
       },
-      "PaginatedResponse_AssignmentUserRead_": {
+      "PaginatedResponse_AvailableUserRead_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/AssignmentUserRead"
+              "$ref": "#/components/schemas/AvailableUserRead"
             },
             "type": "array",
             "title": "Items"
@@ -6064,7 +6355,7 @@
           "page_size",
           "total_pages"
         ],
-        "title": "PaginatedResponse[AssignmentUserRead]"
+        "title": "PaginatedResponse[AvailableUserRead]"
       },
       "PaginatedResponse_HistoryItemRead_": {
         "properties": {
@@ -6771,6 +7062,39 @@
         ],
         "title": "StandardResponse[AcceptInvitationRead]"
       },
+      "StandardResponse_ActiveCountsRead_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveCountsRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "StandardResponse[ActiveCountsRead]"
+      },
       "StandardResponse_AssignResultRead_": {
         "properties": {
           "data": {
@@ -7194,12 +7518,12 @@
         ],
         "title": "StandardResponse[PaginatedResponse[AssignmentRead]]"
       },
-      "StandardResponse_PaginatedResponse_AssignmentTaskRead__": {
+      "StandardResponse_PaginatedResponse_AvailableTaskRead__": {
         "properties": {
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PaginatedResponse_AssignmentTaskRead_"
+                "$ref": "#/components/schemas/PaginatedResponse_AvailableTaskRead_"
               },
               {
                 "type": "null"
@@ -7225,14 +7549,14 @@
         "required": [
           "message"
         ],
-        "title": "StandardResponse[PaginatedResponse[AssignmentTaskRead]]"
+        "title": "StandardResponse[PaginatedResponse[AvailableTaskRead]]"
       },
-      "StandardResponse_PaginatedResponse_AssignmentUserRead__": {
+      "StandardResponse_PaginatedResponse_AvailableUserRead__": {
         "properties": {
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PaginatedResponse_AssignmentUserRead_"
+                "$ref": "#/components/schemas/PaginatedResponse_AvailableUserRead_"
               },
               {
                 "type": "null"
@@ -7258,7 +7582,7 @@
         "required": [
           "message"
         ],
-        "title": "StandardResponse[PaginatedResponse[AssignmentUserRead]]"
+        "title": "StandardResponse[PaginatedResponse[AvailableUserRead]]"
       },
       "StandardResponse_PaginatedResponse_HistoryItemRead__": {
         "properties": {
@@ -8199,7 +8523,15 @@
           "type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "TIME",
+                  "YES_NO",
+                  "FOOD",
+                  "NUMBER",
+                  "DURATION",
+                  "COUNT"
+                ]
               },
               {
                 "type": "null"
@@ -8211,7 +8543,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TaskUpdate",
-        "description": "PATCH /v1/tasks/{task_id}. `type` is accepted only to answer 422 FIELD_NOT_EDITABLE (ACT-R3)."
+        "description": "PATCH /v1/tasks/{task_id}. A new `type` applies from today; earlier Todos keep theirs (ACT-R3)."
       },
       "TodoAnswer": {
         "properties": {
@@ -8351,7 +8683,8 @@
           "description",
           "type"
         ],
-        "title": "TodoTaskRead"
+        "title": "TodoTaskRead",
+        "description": "`type` is the Todo's own type, which an old Todo keeps when the task's type changes (ACT-R3)."
       },
       "TokenPairRead": {
         "properties": {

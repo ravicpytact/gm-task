@@ -1,14 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Info, TriangleAlert } from "lucide-react";
+import { Info } from "lucide-react";
 import { useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { ApiError, applyFieldErrors, toUserMessage } from "@/lib/api";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Notice } from "@/components/feedback/notice";
 import { toast } from "@/components/feedback/toast";
-import { FormField } from "@/components/form/form-field";
+import { controlAria, FormField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,17 +30,19 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { DESCRIPTION_MAX, TASK_MESSAGES } from "../constants";
+import { DESCRIPTION_MAX, TASK_MESSAGES, TASK_TYPES } from "../constants";
 import { useCreateTask, useTask, useTaskTypes, useUpdateTask } from "../queries";
-import {
-  createTaskSchema,
-  editTaskSchema,
-  type CreateTaskValues,
-  type EditTaskValues,
-} from "../schemas";
-import type { Task, TaskTypeInfo } from "../types";
+import { taskSchema, type TaskValues } from "../schemas";
+import type { Task, TaskType, TaskTypeInfo } from "../types";
 import { answerPreview, typeLabel } from "../utils";
 
 /** Screen 17 — Create Task (no `taskId`) or Edit Task. */
@@ -107,8 +109,8 @@ function duplicateName(error: unknown): string | null {
 function CreateForm({ types, onDone }: { types: TaskTypeInfo[]; onDone: () => void }) {
   const create = useCreateTask();
   const legendId = useId();
-  const form = useForm<CreateTaskValues>({
-    resolver: zodResolver(createTaskSchema),
+  const form = useForm<TaskValues>({
+    resolver: zodResolver(taskSchema),
     defaultValues: { name: "", description: "" },
   });
   const selectedType = useWatch({ control: form.control, name: "type" });
@@ -185,10 +187,6 @@ function CreateForm({ types, onDone }: { types: TaskTypeInfo[]; onDone: () => vo
                   </span>
                 </p>
               ) : null}
-              <p className="flex items-center gap-2 type-caption">
-                <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                The type can&apos;t be changed later.
-              </p>
               <FieldError errors={[fieldState.error]} />
             </FieldSet>
           )}
@@ -218,14 +216,18 @@ function EditForm({
   onDone: () => void;
 }) {
   const update = useUpdateTask();
-  const typeId = useId();
-  const form = useForm<EditTaskValues>({
-    resolver: zodResolver(editTaskSchema),
-    defaultValues: { name: task.name, description: task.description ?? "" },
+  const form = useForm<TaskValues>({
+    resolver: zodResolver(taskSchema),
+    defaultValues: {
+      name: task.name,
+      description: task.description ?? "",
+      type: task.type as TaskType,
+    },
   });
   const descriptionLength = useWatch({ control: form.control, name: "description" }).length;
+  const newType = useWatch({ control: form.control, name: "type" });
 
-  const onSubmit = form.handleSubmit(({ name, description }) => {
+  const onSubmit = form.handleSubmit(({ name, description, type }) => {
     const dirty = form.formState.dirtyFields;
     update.mutate(
       {
@@ -235,6 +237,7 @@ function EditForm({
         body: {
           name: dirty.name ? name : undefined,
           description: dirty.description ? description.trim() || null : undefined,
+          type: dirty.type ? type : undefined,
         },
       },
       {
@@ -272,10 +275,31 @@ function EditForm({
           description={`${descriptionLength}/${DESCRIPTION_MAX}`}
           render={(field) => <Textarea {...field} rows={3} maxLength={DESCRIPTION_MAX} />}
         />
-        <Field>
-          <FieldLabel htmlFor={typeId}>Type</FieldLabel>
-          <Input id={typeId} value={typeLabel(task.type, types)} readOnly className="bg-muted" />
-        </Field>
+        <FormField
+          control={form.control}
+          name="type"
+          label="Type"
+          render={(field) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger className="w-full sm:w-56" {...controlAria(field)}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TASK_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {typeLabel(t, types)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {newType !== task.type ? (
+          <Notice tone="warning">
+            The new type applies from today. Answers already given stay as they are, and unanswered
+            Todos from past days are still answered as {typeLabel(task.type, types)}.
+          </Notice>
+        ) : null}
       </FieldGroup>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone} disabled={update.isPending}>

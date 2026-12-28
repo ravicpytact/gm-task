@@ -47,7 +47,6 @@ test.describe("tasks, as Admin", () => {
     await expect(create.getByText("11/500")).toBeVisible();
     await create.getByRole("radio", { name: "Number" }).check();
     await expect(create).toContainText("Users will answer: 1, 2, 3, 4, No, Other (5 or more)");
-    await expect(create).toContainText("The type can't be changed later.");
     await create.getByRole("button", { name: "Create task" }).click();
     await expect(visible(page, "Task created successfully")).toBeVisible();
     await expect(create).toBeHidden();
@@ -65,18 +64,22 @@ test.describe("tasks, as Admin", () => {
     await expect(create.getByText("A task with this name already exists.")).toBeVisible();
     await create.getByRole("button", { name: "Cancel" }).click();
 
-    // Edit: the type is read-only, Save waits for a change.
+    // Edit: Save waits for a change; a new type says what it does to the answers so far.
     const renamed = `${name} renamed`;
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     await page.getByRole("menuitem", { name: "Edit" }).click();
     const edit = page.getByRole("dialog", { name: "Edit task" });
-    await expect(edit.getByLabel("Type")).toHaveValue("Number");
+    await expect(edit.getByRole("combobox", { name: "Type" })).toContainText("Number");
     await expect(edit.getByRole("button", { name: "Save" })).toBeDisabled();
     await edit.getByLabel("Name").fill(renamed);
+    await edit.getByRole("combobox", { name: "Type" }).click();
+    await page.getByRole("option", { name: "Count" }).click();
+    await expect(edit).toContainText("The new type applies from today.");
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(visible(page, "Task updated successfully")).toBeVisible();
     await page.getByRole("searchbox", { name: "Search tasks" }).fill(renamed);
     await expect(visible(page, renamed).first()).toBeVisible();
+    await expect(visible(page, "Count").first()).toBeVisible();
 
     // Deactivate, then activate.
     await page.getByRole("button", { name: `Actions for ${renamed}` }).click();

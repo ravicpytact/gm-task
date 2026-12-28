@@ -35,6 +35,16 @@ vi.mock("../api", async (original) => {
     total: backend.total ?? items.length,
     total_pages: 1,
   });
+  // Those who have it all already are left out, or come last when a search asks for them too.
+  const offer = <T,>(
+    items: T[],
+    assigned: (item: T) => boolean,
+    query: { search?: string | null; include_assigned?: boolean },
+  ) => {
+    const free = items.filter((i) => !assigned(i)).map((i) => ({ ...i, already_assigned: false }));
+    const taken = items.filter(assigned).map((i) => ({ ...i, already_assigned: true }));
+    return query.search && query.include_assigned ? [...free, ...taken] : free;
+  };
   return {
     ...(await original<typeof import("../api")>()),
     listAvailableTasks: async (_api: unknown, query: AvailableTasksQuery) => {
@@ -44,11 +54,14 @@ vi.mock("../api", async (original) => {
         ? backend.users.map((u) => u.id)
         : (query.user_ids?.split(",") ?? []);
       return page(
-        backend.tasks.filter(
-          (t) =>
-            (!query.type || t.type === query.type) &&
-            (!query.search || t.name.includes(query.search)) &&
-            (users.length === 0 || users.some((u) => !backend.owned.has(`${t.id}:${u}`))),
+        offer(
+          backend.tasks.filter(
+            (t) =>
+              (!query.type || t.type === query.type) &&
+              (!query.search || t.name.includes(query.search)),
+          ),
+          (t) => users.length > 0 && users.every((u) => backend.owned.has(`${t.id}:${u}`)),
+          query,
         ),
       );
     },
@@ -57,12 +70,11 @@ vi.mock("../api", async (original) => {
       if (backend.fail.users) throw failure();
       const tasks = query.task_ids?.split(",") ?? [];
       return page(
-        backend.users
-          .filter((u) => !query.search || u.first_name.includes(query.search))
-          .filter(
-            (u) => tasks.length === 0 || tasks.some((t) => !backend.owned.has(`${t}:${u.id}`)),
-          )
-          .map((u) => ({ ...u, email: `${u.id}@example.com`, status: "ACTIVE" })),
+        offer(
+          backend.users.filter((u) => !query.search || u.first_name.includes(query.search)),
+          (u) => tasks.length > 0 && tasks.every((t) => backend.owned.has(`${t}:${u.id}`)),
+          query,
+        ).map((u) => ({ ...u, email: `${u.id}@example.com`, status: "ACTIVE" })),
       );
     },
     previewDueDates: async () => ({ due_dates: ["2026-10-01"] }),
@@ -182,6 +194,20 @@ describe("Assign task dialog (contract §7)", () => {
       }),
     ]);
     expect(backend.sent[0]).not.toHaveProperty("task_id");
+  });
+
+  it("shows someone who already has the task when searched for, but not to choose", async () => {
+    backend.owned = new Set(["gym:ravi"]);
+    const { me } = setup();
+    await choose(me, "Tasks", ["Gym", "Lunch", "Walk"], ["Gym"]);
+    await me.click(field("Users"));
+    await waitFor(() => expect(offered()).toHaveLength(1)); // only Asha, without a search
+    await me.type(screen.getByPlaceholderText(/^Search/), "Ravi");
+    const ravi = await screen.findByRole("option", { name: /Ravi/ }, { timeout: 5000 });
+    expect(ravi).toHaveTextContent("Already assigned");
+    expect(ravi).toHaveAttribute("aria-disabled", "true");
+    await me.keyboard("{Enter}");
+    expect(screen.queryByRole("button", { name: "Remove Ravi K" })).not.toBeInTheDocument();
   });
 
   it("offers only tasks a chosen user still needs, when users are chosen first", async () => {

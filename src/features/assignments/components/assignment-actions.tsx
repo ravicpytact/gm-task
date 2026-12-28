@@ -5,10 +5,12 @@ import type { Assignment } from "../types";
 import type { AssignmentAction } from "./assignment-row-actions";
 import { ChangeEndDateDialog } from "./change-end-date-dialog";
 import { ChangeFrequencyDialog } from "./change-frequency-dialog";
+import { ChangeStartDateDialog } from "./change-start-date-dialog";
 import { DeassignDialog } from "./deassign-dialog";
 
 /**
- * The row actions on one assignment (contract §6): Change frequency, Change end date, De-assign.
+ * The row actions on one assignment (contract §6): Change frequency, Change start date, Change end
+ * date, De-assign.
  * Shared by the Assignment List and the Assignments tabs of User and Task Detail.
  */
 export function useAssignmentActions() {
@@ -23,6 +25,9 @@ export function useAssignmentActions() {
     <>
       {open?.kind === "frequency" ? (
         <ChangeFrequencyDialog assignmentId={open.assignment.id} onClose={close} />
+      ) : null}
+      {open?.kind === "start-date" ? (
+        <ChangeStartDateDialog assignmentId={open.assignment.id} onClose={close} />
       ) : null}
       {open?.kind === "end-date" ? (
         <ChangeEndDateDialog assignmentId={open.assignment.id} onClose={close} />

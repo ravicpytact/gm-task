@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarX2, CalendarCog, MoreHorizontal, Repeat } from "lucide-react";
+import { CalendarClock, CalendarCog, CalendarX2, MoreHorizontal, Repeat } from "lucide-react";
 import { useCan } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,7 @@ import { ASSIGNMENT_PERMISSIONS } from "../constants";
 import type { Assignment } from "../types";
 import { canChangeEndDate, personName } from "../utils";
 
-export type AssignmentAction = "frequency" | "end-date" | "deassign";
+export type AssignmentAction = "frequency" | "start-date" | "end-date" | "deassign";
 
 /** The row menu of the Assignment List (contract §6, Actions). */
 export function AssignmentRowActions({
@@ -41,9 +41,14 @@ export function AssignmentRowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         {active ? (
-          <DropdownMenuItem onSelect={() => onAction("frequency", assignment)}>
-            <Repeat aria-hidden /> Change frequency
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem onSelect={() => onAction("frequency", assignment)}>
+              <Repeat aria-hidden /> Change frequency
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onAction("start-date", assignment)}>
+              <CalendarClock aria-hidden /> Change start date
+            </DropdownMenuItem>
+          </>
         ) : null}
         {canChangeEndDate(assignment) ? (
           <DropdownMenuItem onSelect={() => onAction("end-date", assignment)}>

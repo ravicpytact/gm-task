@@ -23,12 +23,13 @@ import {
   type DetailParams,
   type DetailScope,
 } from "../utils";
+import { HistoryAnswerFilters } from "./history-answer-filters";
 import { DateRangeInputs, HistoryTable } from "./history-table";
 
 /**
  * The History tab of User Detail and Task Detail: History (all users) for this person or task, by
- * date range (default this week), the other side (Task on User Detail, User on Task Detail) and
- * frequency.
+ * date range (default this week), the other side (Task on User Detail, User on Task Detail),
+ * frequency, type and answer.
  */
 export function DetailHistoryTab({
   scope,
@@ -45,7 +46,11 @@ export function DetailHistoryTab({
   const week = weekRange(today);
   const rows = history.data?.items ?? [];
   const filtered = Boolean(
-    params.from || params.to || params.frequency || (forUser ? params.task : params.user),
+    params.from ||
+    params.to ||
+    params.frequency ||
+    params.type ||
+    (forUser ? params.task : params.user),
   );
 
   return (
@@ -87,6 +92,7 @@ export function DetailHistoryTab({
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
           onChange={(frequency) => setParams({ frequency: frequency as Frequency | null })}
         />
+        <HistoryAnswerFilters type={params.type} answer={params.answer} onChange={setParams} />
       </div>
 
       {history.isPending ? (
@@ -105,6 +111,8 @@ export function DetailHistoryTab({
                     from: null,
                     to: null,
                     frequency: null,
+                    type: null,
+                    answer: null,
                     user: null,
                     task: null,
                   })

@@ -19,6 +19,7 @@ import { FREQUENCIES, FREQUENCY_LABELS, HISTORY_PERMISSIONS, historyParsers } fr
 import { useAllHistory, useMyHistory, useMyTasks } from "../queries";
 import type { Frequency } from "../types";
 import { personName, toAllHistoryQuery, toHistoryQuery, todayIso, weekRange } from "../utils";
+import { HistoryAnswerFilters } from "./history-answer-filters";
 import { DateRangeInputs, HistoryTable } from "./history-table";
 
 /**
@@ -38,7 +39,7 @@ export function HistoryScreen() {
   const dateFrom = params.from ?? week.from;
   const dateTo = params.to ?? week.to;
   const filtered = Boolean(
-    params.from || params.to || params.task || params.frequency || params.user,
+    params.from || params.to || params.task || params.frequency || params.type || params.user,
   );
   const rows = history.data?.items;
 
@@ -93,6 +94,11 @@ export function HistoryScreen() {
           options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
           onChange={(frequency) => void setParams({ frequency: frequency as Frequency | null })}
         />
+        <HistoryAnswerFilters
+          type={params.type}
+          answer={params.answer}
+          onChange={(changes) => void setParams(changes)}
+        />
       </div>
 
       {history.isPending ? (
@@ -116,6 +122,8 @@ export function HistoryScreen() {
                     to: null,
                     task: null,
                     frequency: null,
+                    type: null,
+                    answer: null,
                     user: null,
                   })
                 }
